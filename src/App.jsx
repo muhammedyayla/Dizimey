@@ -1,6 +1,6 @@
 import './App.css'
 import './css/reset.css'
-import React, { useEffect } from 'react'
+import { useEffect } from 'react'
 
 import Navbar from './components/navbar/navbar'
 import Footer from './components/footer/footer'
@@ -14,8 +14,8 @@ import { Route, Routes, useLocation } from 'react-router-dom'
 import { HOME, MY_LIST, MOVIE_DETAIL, TV_DETAIL, SEARCH } from './constants/path'
 import { useSelector, useDispatch } from 'react-redux'
 import PlayerModal from './components/player/PlayerModal'
-import { closePlayer } from './redux/slices/playerSlice'
-import { closeSearch, closeAuth, closeMenu } from './redux/slices/uiSlice'
+import { closePlayer, advanceToNextEpisode } from './redux/slices/playerSlice'
+import { closeSearch, closeAuth } from './redux/slices/uiSlice'
 import SearchModal from './components/searchModal/SearchModal'
 import AuthModal from './components/authModal/AuthModal'
 import MobileFooter from './components/mobileFooter/MobileFooter'
@@ -66,6 +66,8 @@ function App() {
         season={player.season}
         episode={player.episode}
         posterPath={player.posterPath}
+        autoNext={player.autoNext}
+        onEpisodeEnded={() => dispatch(advanceToNextEpisode())}
       />
     </div>
 

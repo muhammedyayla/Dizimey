@@ -15,9 +15,11 @@ const getEnglishTitle = (item) =>
 
 const HeroSwiper = ({ movies, genres, onPlay }) => {
   const [swiper, setSwiper] = useState(null)
+  const [activeIndex, setActiveIndex] = useState(0)
   const prevRef = useRef(null)
   const nextRef = useRef(null)
   const [logos, setLogos] = useState({})
+  const fetchedLogoIdsRef = useRef(new Set())
   const navigate = useNavigate()
 
   useEffect(() => {
@@ -36,32 +38,61 @@ const HeroSwiper = ({ movies, genres, onPlay }) => {
     }, {})
   }, [genres])
 
+  // Yalnızca aktif slide ve bir sonraki slide için logo çek (10 toplu istek yerine lazy prefetch)
   useEffect(() => {
-    const fetchLogos = async () => {
-      const logoPromises = movies.map(async (movie) => {
-        if (!movie.id) return null
-        try {
-          const mediaType = movie.media_type || (movie.first_air_date ? 'tv' : 'movie')
-          const imagesUrl = mediaType === 'tv' ? `${API_TV_IMAGES_URL}/${movie.id}/images` : `${API_MOVIE_IMAGES_URL}/${movie.id}/images`
-          const res = await axios.get(`${imagesUrl}?api_key=${API_KEY}`)
-          const logo = res.data.logos?.find((logo) => logo.iso_639_1 === 'en') || res.data.logos?.[0]
-          return { id: movie.id, logoPath: logo?.file_path }
-        } catch (error) {
-          console.error(`Logo yüklenirken hata (${movie.id}):`, error)
-          return { id: movie.id, logoPath: null }
-        }
+    if (!movies.length) return undefined
+
+    let cancelled = false
+    const safeIndex = activeIndex % movies.length
+    const nextIndex = (safeIndex + 1) % movies.length
+    const candidates = [movies[safeIndex], movies[nextIndex]].filter(
+      (item, idx, arr) =>
+        item?.id &&
+        arr.findIndex((other) => other?.id === item.id) === idx &&
+        !fetchedLogoIdsRef.current.has(item.id)
+    )
+
+    if (!candidates.length) return undefined
+
+    const fetchVisibleLogos = async () => {
+      const results = await Promise.all(
+        candidates.map(async (movie) => {
+          fetchedLogoIdsRef.current.add(movie.id)
+          try {
+            const mediaType = movie.media_type || (movie.first_air_date ? 'tv' : 'movie')
+            const imagesUrl =
+              mediaType === 'tv'
+                ? `${API_TV_IMAGES_URL}/${movie.id}/images`
+                : `${API_MOVIE_IMAGES_URL}/${movie.id}/images`
+            const res = await axios.get(
+              `${imagesUrl}?api_key=${API_KEY}&include_image_language=en,null`
+            )
+            const logo =
+              res.data.logos?.find((item) => item.iso_639_1 === 'en') || res.data.logos?.[0]
+            return { id: movie.id, logoPath: logo?.file_path || null }
+          } catch (error) {
+            fetchedLogoIdsRef.current.delete(movie.id)
+            console.error(`Logo yüklenirken hata (${movie.id}):`, error)
+            return null
+          }
+        })
+      )
+
+      if (cancelled) return
+      const updates = {}
+      results.forEach((result) => {
+        if (result) updates[result.id] = result.logoPath
       })
-      const results = await Promise.all(logoPromises)
-      const logosMap = results.reduce((acc, result) => {
-        if (result) acc[result.id] = result.logoPath
-        return acc
-      }, {})
-      setLogos(logosMap)
+      if (Object.keys(updates).length > 0) {
+        setLogos((prev) => ({ ...prev, ...updates }))
+      }
     }
-    if (movies.length > 0) {
-      fetchLogos()
+
+    fetchVisibleLogos()
+    return () => {
+      cancelled = true
     }
-  }, [movies])
+  }, [movies, activeIndex])
 
   const renderBackdrop = (movie) => {
     if (!movie) return ''
@@ -88,6 +119,7 @@ const HeroSwiper = ({ movies, genres, onPlay }) => {
         }}
         loop={movies.length > 1}
         onSwiper={setSwiper}
+        onSlideChange={(instance) => setActiveIndex(instance.realIndex ?? instance.activeIndex ?? 0)}
         className='hero-swiper__swiper'
       >
         {movies.map((movie) => {

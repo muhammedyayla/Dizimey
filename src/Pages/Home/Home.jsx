@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import './Home.css'
 import Genres from '../../components/genres/genres'
 import MovieCard from '../../components/movieCard/movieCard'
@@ -12,16 +12,12 @@ import { getMovieList, getMovieListByGenre, getTopRatedMovies, getTopRatedTv, ge
 import { API_IMG } from '../../constants/api'
 import { getAllContinueEntries } from '../../constants/playerProgress'
 import Loading from '../../components/Loading/Loading'
-import { Link } from 'react-router-dom'
 import { setPlayerConfig } from '../../redux/slices/playerSlice'
 import TopRankCard from '../../components/topRankCard/TopRankCard'
 
-const getEnglishTitle = (item) =>
-  item?.title || item?.name || item?.original_title || item?.original_name || ''
-
 const Home = () => {
   const dispatch = useDispatch()
-  const { movieList, topRatedMovies, topRatedTv, trending } = useSelector((store) => store.movieList)
+  const { movieList, genreMovieList, topRatedMovies, topRatedTv, trending } = useSelector((store) => store.movieList)
   const { genres } = useSelector((store) => store.genre)
   const { movies: favoriteMovies } = useSelector((store) => store.favorite)
   const [selectedGenre, setSelectedGenre] = useState(null)
@@ -30,34 +26,32 @@ const Home = () => {
   const [continueEntries, setContinueEntries] = useState([])
 
   useEffect(() => {
+    if (movieList.length === 0) dispatch(getMovieList())
+    if (topRatedMovies.length === 0) dispatch(getTopRatedMovies())
+    if (topRatedTv.length === 0) dispatch(getTopRatedTv())
+    if (trending.length === 0) dispatch(getTrending())
+  }, [dispatch, movieList.length, topRatedMovies.length, topRatedTv.length, trending.length])
+
+  useEffect(() => {
+    if (!selectedGenre?.id) return undefined
     let isMounted = true
-    const fetchData = async () => {
+    const fetchGenreMovies = async () => {
       setIsFetching(true)
       try {
-        if (selectedGenre) {
-          await dispatch(getMovieListByGenre(selectedGenre.id)).unwrap()
-        } else {
-          await dispatch(getMovieList()).unwrap()
-        }
+        await dispatch(getMovieListByGenre(selectedGenre.id)).unwrap()
       } catch (error) {
-        console.error('Film listesi alınırken hata oluştu', error)
+        console.error('Tür film listesi alınırken hata oluştu', error)
       } finally {
         if (isMounted) {
           setIsFetching(false)
         }
       }
     }
-    fetchData()
+    fetchGenreMovies()
     return () => {
       isMounted = false
     }
   }, [dispatch, selectedGenre])
-
-  useEffect(() => {
-    dispatch(getTopRatedMovies())
-    dispatch(getTopRatedTv())
-    dispatch(getTrending())
-  }, [dispatch])
 
   useEffect(() => {
     setContinueEntries(getAllContinueEntries())
@@ -162,7 +156,7 @@ const Home = () => {
 
             return (
               <div
-                key={movie.id}
+                key={`${movie.media_type || 'movie'}-${movie.id}`}
                 className='continue-card'
                 onClick={() => handlePlay(movie)}
               >
@@ -245,7 +239,7 @@ const Home = () => {
               <Loading />
             </div>
           ) : (
-            movieList.slice(0, 20).map((movie) => (
+            genreMovieList.slice(0, 20).map((movie) => (
               <MovieCard key={movie.id} movie={{ ...movie, media_type: 'movie' }} />
             ))
           )}

@@ -15,17 +15,17 @@
 | Store Anahtarı | Slice Dosyası | Sorumluluk / State Alanları |
 |---|---|---|
 | `genre` | `src/redux/slices/genreSlice.jsx` | `genres[]` (`getGenres` thunk, `tr-TR`) |
-| `movieList` | `src/redux/slices/movieListSlice.jsx` | `movieList[]`, `topRatedMovies[]`, `topRatedTv[]`, `trending[]` |
-| `movieDetail` | `src/redux/slices/movieDetailSlice.jsx` | `movieDetail{}` (`getMovieById`) |
-| `tvDetail` | `src/redux/slices/tvDetailSlice.jsx` | `tvDetail{}` (`getTvById`, `getTvSeasonEpisodes` — extraReducer'a bağlı değil) |
-| `favorite` | `src/redux/slices/favoritesSlice.jsx` | `movies[]` (`localStorage['favorite']`, `addToFavorite`, `removeFromFavorite`) |
-| `player` | `src/redux/slices/playerSlice.jsx` | `open`, `mediaType`, `tmdbId`, `title`, `season`, `episode`, `posterPath` |
+| `movieList` | `src/redux/slices/movieListSlice.jsx` | `movieList[]`, `genreMovieList[]`, `topRatedMovies[]`, `topRatedTv[]`, `trending[]` |
+| `movieDetail` | `src/redux/slices/movieDetailSlice.jsx` | `movieDetail{}` (`getMovieById` — `append_to_response=credits,similar,videos,images`, `pending` temizliği) |
+| `tvDetail` | `src/redux/slices/tvDetailSlice.jsx` | `tvDetail{}` (`getTvById` — `append_to_response=credits,similar,videos,images`, `pending` temizliği; `getTvSeasonEpisodes`) |
+| `favorite` | `src/redux/slices/favoritesSlice.jsx` | `movies[]` (`localStorage['favorite']` `try/catch`, `String(id)` + `media_type` eşleşmesi) |
+| `player` | `src/redux/slices/playerSlice.jsx` | `open`, `mediaType`, `tmdbId`, `title`, `season`, `episode`, `posterPath`, `autoNext`, `episodes[]` (`setAutoNext`, `advanceToNextEpisode`) |
 | `ui` | `src/redux/slices/uiSlice.jsx` | `isSearchOpen`, `isAuthOpen`, `isMenuOpen` |
 
-**Kritik Kalıplar & Tuzaklar:**
-- **Çift Dil TMDB Birleştirme:** `movieListSlice`, `movieDetailSlice`, `tvDetailSlice` ve `Search.jsx` her istekte paralel `tr-TR` + `en-US` TMDB çağrısı yaparak Türkçe açıklamaları koruyup İngilizce başlıkları üzerine yazar (`mergeMovieData`).
-- **Async Durum Yönetimi Eksikliği:** Hiçbir slice `pending`/`rejected` reducer'ı tanımlamaz.
-- **Tür Otomatik Seçimi Yan Etkisi:** `Genres.jsx:27-35` mount sonrası ilk türü otomatik seçip `Home.jsx`'te `getMovieListByGenre` tetikler; bu çağrı `movieList` state'ini üzerine yazdığından `Home.jsx`'teki `topTen` ve `trendingNow` dilimlerini de etkiler.
+**Kritik Kalıplar & Güncel Durum:**
+- **TMDB İstek Optimizasyonu:** `movieListSlice` tekil `tr-TR` istekleri kullanır; `movieDetailSlice` ve `tvDetailSlice` `append_to_response=credits,similar,videos,images` ile tek ana çağrıda detay+video+logo alır ve yalnızca Türkçe özet/başlık eksikse hafif `en-US` fallback atar (`Search.jsx` hâlâ çift dil birleştirme kullanır). `HeroSwiper` logoları aktif + 1 sonraki slide için lazy/cache'li çeker.
+- **Tür Listesi Ayrımı:** `Genres.jsx` ilk türü seçtiğinde `getMovieListByGenre` yalnızca `genreMovieList` alanını doldurur; `movieList` (`TOP 10` ve Trendler) etkilenmez.
+- **Global AutoNext:** `SeriesDetail` bölüm oynatırken sezon bölüm listesini ve `autoNext` tercihini `playerSlice`'a yazar; `PlayerModal` Vidking `ended` / `>= 99.9%` olayında tek-seferlik kilit ile `onEpisodeEnded` -> `advanceToNextEpisode()` tetikler.
 
 ## 3. Oynatıcı & İlerleme Kalıbı (`PlayerModal.jsx`, `src/constants/playerProgress.jsx`)
 - **Embed URL Oluşturucu (`buildPlayerSrc`):**

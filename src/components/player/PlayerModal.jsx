@@ -24,7 +24,7 @@ const getAllowedPlayerOrigins = () => {
   }
 }
 
-const buildPlayerSrc = ({ mediaType, tmdbId, season, episode, startTime }) => {
+const buildPlayerSrc = ({ mediaType, tmdbId, season, episode, startTime, autoNext = true }) => {
   if (!tmdbId) return ''
 
   const playerBase = import.meta.env.VITE_PLAYER_BASE_URL || DEFAULT_PLAYER_BASE_URL
@@ -34,7 +34,7 @@ const buildPlayerSrc = ({ mediaType, tmdbId, season, episode, startTime }) => {
   })
 
   if (mediaType === 'tv') {
-    params.set('nextEpisode', 'true')
+    params.set('nextEpisode', autoNext ? 'true' : 'false')
     params.set('episodeSelector', 'true')
   }
 
@@ -59,6 +59,8 @@ const PlayerModal = ({
   episode: initialEpisode,
   startTime = 0,
   posterPath = '',
+  autoNext = true,
+  onEpisodeEnded,
   onPlayerEvent,
 }) => {
   const [season, setSeason] = useState(initialSeason || 1)
@@ -67,6 +69,8 @@ const PlayerModal = ({
   const [playerNotFound, setPlayerNotFound] = useState(false)
 
   const playerWrapperRef = useRef(null)
+  const autoAdvanceLockRef = useRef(null)
+  const lastEventRef = useRef(null)
 
   const continueMeta = useMemo(() => {
     if (!tmdbId) return null
@@ -90,7 +94,7 @@ const PlayerModal = ({
 
   const persistContinueProgress = useCallback((manualEvent = null) => {
     if (!continueMeta) return
-    const eventToUse = manualEvent || lastEvent
+    const eventToUse = manualEvent || lastEventRef.current
     if (!eventToUse) return
 
     const rawTime = Number(eventToUse.currentTime ?? eventToUse.time ?? eventToUse.current_time)
@@ -114,7 +118,7 @@ const PlayerModal = ({
 
     const key = buildContinueKey(continueMeta)
     localStorage.setItem(key, JSON.stringify(payload))
-  }, [continueMeta, lastEvent])
+  }, [continueMeta])
 
   const closePlayer = useCallback(() => {
     persistContinueProgress()
@@ -224,6 +228,7 @@ const PlayerModal = ({
     if (!open) return undefined
 
     const allowedOrigins = getAllowedPlayerOrigins()
+    const currentEpisodeKey = `${tmdbId}-${season}-${episode}`
 
     const handleMessage = (event) => {
       if (!allowedOrigins.has(event.origin)) return
@@ -234,10 +239,34 @@ const PlayerModal = ({
 
         // Vidking Eventleri
         if (payload?.type === 'PLAYER_EVENT') {
-          setLastEvent(payload.data)
-          localStorage.setItem(`player-progress-${tmdbId}`, JSON.stringify(payload.data))
+          const eventData = payload.data
+          lastEventRef.current = eventData
+          setLastEvent(eventData)
+          localStorage.setItem(`player-progress-${tmdbId}`, JSON.stringify(eventData))
           if (typeof onPlayerEvent === 'function') {
-            onPlayerEvent(payload.data)
+            onPlayerEvent(eventData)
+          }
+
+          if (mediaType === 'tv' && autoNext && typeof onEpisodeEnded === 'function' && eventData) {
+            const eventName = String(eventData.event || '').toLowerCase()
+            const progress = Number(eventData.progress || 0)
+            const rawTime = Number(eventData.currentTime ?? eventData.time ?? eventData.current_time)
+            const rawDuration = Number(
+              eventData.duration ?? eventData.totalDuration ?? eventData.total_duration
+            )
+            const hasEnded =
+              eventName.includes('ended') ||
+              progress >= 99.9 ||
+              (Number.isFinite(rawTime) &&
+                Number.isFinite(rawDuration) &&
+                rawDuration > 0 &&
+                rawTime / rawDuration >= 0.999)
+
+            if (hasEnded && autoAdvanceLockRef.current !== currentEpisodeKey) {
+              autoAdvanceLockRef.current = currentEpisodeKey
+              persistContinueProgress(eventData)
+              onEpisodeEnded()
+            }
           }
         }
       } catch {
@@ -247,12 +276,15 @@ const PlayerModal = ({
 
     window.addEventListener('message', handleMessage)
     return () => window.removeEventListener('message', handleMessage)
-  }, [open, tmdbId, onPlayerEvent, continueMeta])
+  }, [open, tmdbId, mediaType, season, episode, autoNext, onEpisodeEnded, onPlayerEvent, persistContinueProgress])
 
   useEffect(() => {
     if (!open) return
     if (initialSeason) setSeason(initialSeason)
     if (initialEpisode) setEpisode(initialEpisode)
+    lastEventRef.current = null
+    setLastEvent(null)
+    autoAdvanceLockRef.current = null
   }, [open, tmdbId, mediaType, initialSeason, initialEpisode])
 
   const src = useMemo(
@@ -262,8 +294,9 @@ const PlayerModal = ({
       season,
       episode,
       startTime: startTime || resumeTime,
+      autoNext,
     }),
-    [mediaType, tmdbId, season, episode, startTime, resumeTime]
+    [mediaType, tmdbId, season, episode, startTime, resumeTime, autoNext]
   )
 
   useEffect(() => {

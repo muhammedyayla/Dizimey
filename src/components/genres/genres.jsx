@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import './genres.css'
 import Tabs from '../tabs/Tabs'
 import { getGenres } from '../../redux/slices/genreSlice'
@@ -11,8 +11,10 @@ const Genres = ({ setSelectedGenre}) => {
   // dispatch(getGenres()) çalıştığında genres state'i güncellenir.
 
   useEffect(() => {
-    dispatch(getGenres())
-  }, [])
+    if (genres.length === 0) {
+      dispatch(getGenres())
+    }
+  }, [dispatch, genres.length])
   
   const [activeGenre, setActiveGenre] = useState(null)
 

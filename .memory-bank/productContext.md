@@ -32,7 +32,5 @@
 - `UserMenu` içinde "Profil", "Profili Düzenle", "Ayarlar" butonları şu an yalnızca menüyü kapatır (henüz ekranı yoktur).
 
 ## Bilinen Ürün/UX Tutarsızlıkları
-- Watchlist ve izleme ilerlemesi kullanıcı giriş yapsa bile **sunucuya (`/api/watchlist`, `/api/watch-progress`) senkronize edilmez**; yalnızca tarayıcı `localStorage`'ında kalır.
+- Watchlist ve izleme ilerlemesi kullanıcı giriş yapsa bile **sunucuya (`/api/watchlist`, `/api/watch-progress`) senkronize edilmez**; yalnızca tarayıcı `localStorage`'ında kalır (P1.2 planında).
 - `MobileDrawer` içindeki `History` (`/history`) bağlantısının karşılık gelen sayfası yoktur.
-- `MovieDetail` ve `SeriesDetail` üzerinde "Listemde" durumundan çıkarma işlemi tip uyuşmazlığı (`string` vs `number`) nedeniyle çalışmaz.
-- `SeriesDetail` içindeki `Auto Next` anahtarı UI'da vardır ancak `handlePlayerEvent` global `PlayerModal`'a bağlanmadığından işlevsizdir.

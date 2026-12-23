@@ -1,14 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import './MovieDetail.css'
-import { useParams, Link } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 import { useDispatch, useSelector } from 'react-redux'
 import { getMovieById } from '../../redux/slices/movieDetailSlice'
-import { API_IMG, API_MOVIE_VIDEOS_URL, API_MOVIE_IMAGES_URL, API_KEY } from '../../constants/api'
+import { API_IMG } from '../../constants/api'
 import { addToFavorite, removeFromFavorite } from '../../redux/slices/favoritesSlice'
 import { MdPlayArrow, MdAdd, MdCheck } from 'react-icons/md'
 import RecommendCard from '../../components/recommendCard/RecommendCard'
 import { setPlayerConfig } from '../../redux/slices/playerSlice'
-import axios from 'axios'
 
 const MovieDetail = () => {
   const { id } = useParams()
@@ -20,43 +19,34 @@ const MovieDetail = () => {
   const [logoPath, setLogoPath] = useState(null)
 
   useEffect(() => {
+    setTrailerKey(null)
+    setLogoPath(null)
     dispatch(getMovieById(id))
   }, [dispatch, id])
 
   useEffect(() => {
-    const fetchTrailer = async () => {
-      if (!id) return
-      try {
-        const res = await axios.get(`${API_MOVIE_VIDEOS_URL}/${id}/videos?api_key=${API_KEY}&language=en-US`)
-        const trailer = res.data.results?.find((video) => video.type === 'Trailer' && video.site === 'YouTube')
-        if (trailer?.key) {
-          setTrailerKey(trailer.key)
-        }
-      } catch (error) {
-        console.error('Trailer yüklenirken hata:', error)
-      }
+    if (String(movieDetail?.id) !== String(id)) {
+      setTrailerKey(null)
+      setLogoPath(null)
+      return
     }
-    fetchTrailer()
-  }, [id])
+
+    const videos = movieDetail?.videos?.results || []
+    const trailer =
+      videos.find((video) => video.type === 'Trailer' && video.site === 'YouTube' && video.iso_639_1 === 'en') ||
+      videos.find((video) => video.type === 'Trailer' && video.site === 'YouTube') ||
+      null
+    setTrailerKey(trailer?.key || null)
+
+    const logos = movieDetail?.images?.logos || []
+    const logo = logos.find((item) => item.iso_639_1 === 'en') || logos[0] || null
+    setLogoPath(logo?.file_path || null)
+  }, [movieDetail, id])
 
   useEffect(() => {
-    const fetchLogo = async () => {
-      if (!id) return
-      try {
-        const res = await axios.get(`${API_MOVIE_IMAGES_URL}/${id}/images?api_key=${API_KEY}`)
-        const logo = res.data.logos?.find((logo) => logo.iso_639_1 === 'en') || res.data.logos?.[0]
-        if (logo?.file_path) {
-          setLogoPath(logo.file_path)
-        }
-      } catch (error) {
-        console.error('Logo yüklenirken hata:', error)
-      }
-    }
-    fetchLogo()
-  }, [id])
-
-  useEffect(() => {
-    const exists = movies?.some((movie) => String(movie.id) === String(id))
+    const exists = movies?.some(
+      (movie) => String(movie.id) === String(id) && (!movie.media_type || movie.media_type === 'movie')
+    )
     setIsFavorite(Boolean(exists))
   }, [movies, id])
 
@@ -76,21 +66,21 @@ const MovieDetail = () => {
   const cast = movieDetail?.credits?.cast?.slice(0, 6) || []
   const similar = movieDetail?.similar?.results?.slice(0, 14) || []
 
-  const mediaType = 'movie'
   const displayTitle =
     movieDetail?.title ||
     movieDetail?.original_title ||
     'Yükleniyor...'
 
   const handleFavorite = () => {
-    if (!movieDetail) return
+    if (!movieDetail?.id) return
 
     if (isFavorite) {
-      dispatch(removeFromFavorite({ id }))
+      dispatch(removeFromFavorite({ id: movieDetail.id, media_type: 'movie' }))
     } else {
       dispatch(
         addToFavorite({
           id: movieDetail.id,
+          media_type: 'movie',
           title: movieDetail.title,
           vote_average: movieDetail.vote_average,
           poster_path: movieDetail.poster_path,

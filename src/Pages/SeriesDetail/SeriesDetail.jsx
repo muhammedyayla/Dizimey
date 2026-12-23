@@ -1,14 +1,14 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import './SeriesDetail.css'
-import { useParams, Link } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 import { useDispatch, useSelector } from 'react-redux'
 import { getTvById } from '../../redux/slices/tvDetailSlice'
-import { API_IMG, API_TV_FIND_URL, API_TV_VIDEOS_URL, API_TV_IMAGES_URL, API_KEY } from '../../constants/api'
+import { API_IMG, API_TV_FIND_URL, API_KEY } from '../../constants/api'
 import { addToFavorite, removeFromFavorite } from '../../redux/slices/favoritesSlice'
 import { MdPlayArrow, MdAdd, MdCheck, MdSearch } from 'react-icons/md'
 import RecommendCard from '../../components/recommendCard/RecommendCard'
 import { getContinueEntry } from '../../constants/playerProgress'
-import { setPlayerConfig } from '../../redux/slices/playerSlice'
+import { setPlayerConfig, setAutoNext } from '../../redux/slices/playerSlice'
 import axios from 'axios'
 
 const SeriesDetail = () => {
@@ -16,6 +16,8 @@ const SeriesDetail = () => {
   const dispatch = useDispatch()
   const { tvDetail } = useSelector((store) => store.tvDetail)
   const { movies } = useSelector((store) => store.favorite)
+  const player = useSelector((store) => store.player)
+  const autoNext = player.autoNext
   const [isFavorite, setIsFavorite] = useState(false)
   const [selectedSeason, setSelectedSeason] = useState(1)
   const [episodeSearch, setEpisodeSearch] = useState('')
@@ -26,84 +28,93 @@ const SeriesDetail = () => {
   const [logoPath, setLogoPath] = useState(null)
   const [isEpisodePickerOpen, setIsEpisodePickerOpen] = useState(false)
   const [showSeasonList, setShowSeasonList] = useState(false)
-  const [autoNext, setAutoNext] = useState(true)
 
   useEffect(() => {
+    setTrailerKey(null)
+    setLogoPath(null)
+    setSeasonEpisodes([])
     dispatch(getTvById(id))
   }, [dispatch, id])
 
   useEffect(() => {
-    const fetchTrailer = async () => {
-      if (!id) return
-      try {
-        const res = await axios.get(`${API_TV_VIDEOS_URL}/${id}/videos?api_key=${API_KEY}&language=en-US`)
-        const trailer = res.data.results?.find((video) => video.type === 'Trailer' && video.site === 'YouTube')
-        if (trailer?.key) {
-          setTrailerKey(trailer.key)
-        }
-      } catch (error) {
-        console.error('Trailer yüklenirken hata:', error)
-      }
+    if (String(tvDetail?.id) !== String(id)) {
+      setTrailerKey(null)
+      setLogoPath(null)
+      return
     }
-    fetchTrailer()
-  }, [id])
+
+    const videos = tvDetail?.videos?.results || []
+    const trailer =
+      videos.find((video) => video.type === 'Trailer' && video.site === 'YouTube' && video.iso_639_1 === 'en') ||
+      videos.find((video) => video.type === 'Trailer' && video.site === 'YouTube') ||
+      null
+    setTrailerKey(trailer?.key || null)
+
+    const logos = tvDetail?.images?.logos || []
+    const logo = logos.find((item) => item.iso_639_1 === 'en') || logos[0] || null
+    setLogoPath(logo?.file_path || null)
+  }, [tvDetail, id])
 
   useEffect(() => {
-    const fetchLogo = async () => {
-      if (!id) return
-      try {
-        const res = await axios.get(`${API_TV_IMAGES_URL}/${id}/images?api_key=${API_KEY}`)
-        const logo = res.data.logos?.find((logo) => logo.iso_639_1 === 'en') || res.data.logos?.[0]
-        if (logo?.file_path) {
-          setLogoPath(logo.file_path)
-        }
-      } catch (error) {
-        console.error('Logo yüklenirken hata:', error)
-      }
-    }
-    fetchLogo()
-  }, [id])
-
-  useEffect(() => {
-    const exists = movies?.some((movie) => String(movie.id) === String(id))
+    const exists = movies?.some(
+      (movie) => String(movie.id) === String(id) && (!movie.media_type || movie.media_type === 'tv')
+    )
     setIsFavorite(Boolean(exists))
   }, [movies, id])
 
   useEffect(() => {
-    if (tvDetail?.seasons?.length > 0) {
-      const firstSeason = tvDetail.seasons.find((s) => s.season_number >= 0) || tvDetail.seasons[0]
+    if (String(tvDetail?.id) === String(id) && tvDetail?.seasons?.length > 0) {
+      const firstSeason = tvDetail.seasons.find((s) => s.season_number >= 1) || tvDetail.seasons[0]
       setSelectedSeason(firstSeason?.season_number || 1)
     }
-  }, [tvDetail])
+  }, [tvDetail, id])
 
   useEffect(() => {
+    if (!id || selectedSeason === null || selectedSeason === undefined) return undefined
+    let cancelled = false
     const fetchEpisodes = async () => {
-      if (!id || !selectedSeason) return
       setLoadingEpisodes(true)
       try {
         const res = await axios.get(`${API_TV_FIND_URL}/${id}/season/${selectedSeason}?api_key=${API_KEY}&language=tr-TR`)
-        setSeasonEpisodes(res.data.episodes || [])
+        if (!cancelled) {
+          setSeasonEpisodes(res.data.episodes || [])
+        }
       } catch (error) {
         console.error('Bölümler yüklenirken hata:', error)
-        setSeasonEpisodes([])
+        if (!cancelled) {
+          setSeasonEpisodes([])
+        }
       } finally {
-        setLoadingEpisodes(false)
+        if (!cancelled) {
+          setLoadingEpisodes(false)
+        }
       }
     }
     fetchEpisodes()
+    return () => {
+      cancelled = true
+    }
   }, [id, selectedSeason])
+
+  useEffect(() => {
+    if (player.mediaType === 'tv' && String(player.tmdbId) === String(id)) {
+      setSelectedEpisode({ season: player.season, episode: player.episode })
+    }
+  }, [player.mediaType, player.tmdbId, player.season, player.episode, id])
 
   const displayTitle = tvDetail?.name || tvDetail?.original_name || 'Yükleniyor...'
 
   const handleFavorite = () => {
-    if (!tvDetail) return
+    if (!tvDetail?.id) return
 
     if (isFavorite) {
-      dispatch(removeFromFavorite({ id }))
+      dispatch(removeFromFavorite({ id: tvDetail.id, media_type: 'tv' }))
     } else {
       dispatch(
         addToFavorite({
           id: tvDetail.id,
+          media_type: 'tv',
+          name: tvDetail.name,
           title: tvDetail.name,
           vote_average: tvDetail.vote_average,
           poster_path: tvDetail.poster_path,
@@ -112,20 +123,8 @@ const SeriesDetail = () => {
     }
   }
 
-  const handlePlayEpisode = (seasonNum, episodeNum) => {
-    setSelectedEpisode({ season: seasonNum, episode: episodeNum })
-    dispatch(setPlayerConfig({
-      mediaType: 'tv',
-      tmdbId: tvDetail?.id,
-      title: displayTitle,
-      season: seasonNum,
-      episode: episodeNum,
-      posterPath: tvDetail?.poster_path
-    }))
-  }
-
   const seasons = tvDetail?.seasons || []
-  
+
   const episodes = useMemo(() => {
     if (seasonEpisodes.length > 0) {
       return seasonEpisodes.map((ep) => ({
@@ -138,6 +137,25 @@ const SeriesDetail = () => {
     }
     return []
   }, [seasonEpisodes, selectedSeason, tvDetail])
+
+  const handlePlayEpisode = (seasonNum, episodeNum) => {
+    setSelectedEpisode({ season: seasonNum, episode: episodeNum })
+    dispatch(setPlayerConfig({
+      mediaType: 'tv',
+      tmdbId: tvDetail?.id || Number(id),
+      title: displayTitle,
+      season: seasonNum,
+      episode: episodeNum,
+      posterPath: tvDetail?.poster_path,
+      autoNext,
+      episodes: episodes
+        .filter((ep) => Number(ep.season_number) === Number(seasonNum))
+        .map((ep) => ({
+          season_number: ep.season_number,
+          episode_number: ep.episode_number,
+        })),
+    }))
+  }
 
   const filteredEpisodes = useMemo(() => {
     if (!episodeSearch.trim()) return episodes
@@ -180,21 +198,6 @@ const SeriesDetail = () => {
       ),
     [pickerEpisodes, selectedEpisode]
   )
-
-  const handlePlayerEvent = (eventData) => {
-    if (!autoNext || !eventData || episodes.length === 0) return
-    const eventName = String(eventData.event || '').toLowerCase()
-    const progress = Number(eventData.progress || 0)
-    const hasEnded = eventName.includes('ended') || progress >= 99.9
-    if (!hasEnded) return
-
-    const currentIndex = episodes.findIndex(
-      (ep) => ep.season_number === selectedEpisode.season && ep.episode_number === selectedEpisode.episode
-    )
-    if (currentIndex < 0 || currentIndex >= episodes.length - 1) return
-    const nextEpisode = episodes[currentIndex + 1]
-    setSelectedEpisode({ season: nextEpisode.season_number, episode: nextEpisode.episode_number })
-  }
 
   const cast = tvDetail?.credits?.cast?.slice(0, 6) || []
   const similar = tvDetail?.similar?.results?.slice(0, 14) || []
@@ -390,7 +393,11 @@ const SeriesDetail = () => {
                   Sezon {selectedSeason}
                 </button>
                 <label className='episode-picker__toggle'>
-                  <input type='checkbox' checked={autoNext} onChange={(e) => setAutoNext(e.target.checked)} />
+                  <input
+                    type='checkbox'
+                    checked={autoNext}
+                    onChange={(e) => dispatch(setAutoNext(e.target.checked))}
+                  />
                   <span>Auto Next</span>
                 </label>
                 <button type='button' className='episode-picker__close' onClick={() => setIsEpisodePickerOpen(false)}>
