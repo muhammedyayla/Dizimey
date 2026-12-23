@@ -1,7 +1,13 @@
 # Active Context — Dizimey
 
 **Son Güncelleme:** 2026-12-24
-**Aktif Faz:** Tüm denetim paketleri (**P0 + P1.1 + P1.2 + P2**) tamamlandı ve lokal git commit'leri oluşturuldu. Canlıya alım (Neon SQL uygulaması + Vercel/GitHub Pages push & doğrulama) için hazır.
+**Aktif Faz:** Tüm denetim paketleri (**P0 + P1.1 + P1.2 + P2**) ve **VidGold video oynatıcı geçişi** tamamlandı. Canlıya alım (Neon SQL uygulaması + Vercel/GitHub Pages push & doğrulama) için hazır.
+
+## Son Tamamlananlar (VidGold Oynatıcı Geçişi)
+- **VidGold Embed & Tema (`src/components/player/PlayerModal.jsx`):** Varsayılan taban URL `https://player.vidgold.net/embed` (`VITE_PLAYER_BASE_URL` ile ezilebilir) olarak güncellendi; film (`/movie/${tmdbId}`) ve dizi (`/tv/${tmdbId}/${season}/${episode}`) yollarına `autoplay=true`, Dizimey tema renkleri (`primarycolor=ea2a33`, `secondarycolor=17171c`, `iconcolor=f7f7f8`) ve yalnızca dizilerde `autonext` + `showNextEpisode=true` eklendi.
+- **Iframe & `postMessage` Sertleştirmesi:** `iframe` üzerine `allow="autoplay; fullscreen; picture-in-picture; encrypted-media"`, `allowFullScreen` ve `referrerPolicy="strict-origin-when-cross-origin"` (`sandbox` olmadan) tanımlandı. `getAllowedPlayerOrigins()` yalnızca `https://player.vidgold.net` (ve varsa `VITE_PLAYER_BASE_URL` origin'i) kabul eder; `PLAYER_EVENT` (`play | pause | seeked | timeupdate | ended`) doğrulaması, 20 sn throttle'lı P1.2 senkronizasyonu ve `advanceToNextEpisode()` akışı korundu.
+- **`SET_TIME` ile Kaldığı Yerden Devam:** Açılışta snapshot alınan `resumeTime > 5` ise ilk `'play'` veya `'timeupdate'` olayında tek seferlik ref kilidiyle `iframe.contentWindow.postMessage({ type: 'SET_TIME', time: Math.floor(resumeTime) }, targetOrigin)` gönderilir; sarma tamamlanmadan gelen ilk düşük saniyeli `timeupdate` olaylarının kayıtlı konumu ezmesi engellendi.
+- **Temizlik & Doğrulama:** Proje genelindeki (`src/`, `README.md`, `AGENTS.md`, `.memory-bank/`) eski Vidking referansları temizlendi; `npm run build` ve `npx eslint` ile doğrulandı.
 
 ## Son Tamamlananlar (P2 Paketi)
 - **TMDB Görsel Optimizasyonu & URL Temizliği:** `src/constants/api.jsx` içine çift slash (`//`) engelleyen `buildTmdbImageUrl(path, size)` ve `TMDB_IMG_SIZES` (`card: w342`, `poster/still/logo: w500`, `avatar: w185`, `backdrop: w1280`) eklendi; `TopRankCard`, `HeroSwiper`, `Home`, `MovieDetail`, `SeriesDetail` üzerindeki `${API_IMG}/` çift slash ve `/original` kullanımları temizlendi (`movieCard`, `ProviderContentCard`, `RecommendCard`, `WatchProviders` içindeki kullanılmayan `API_IMG` import'ları kaldırıldı).

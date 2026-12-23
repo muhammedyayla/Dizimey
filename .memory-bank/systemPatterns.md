@@ -27,14 +27,18 @@
 **Kritik Kalıplar & Güncel Durum:**
 - **TMDB İstek Optimizasyonu:** `movieListSlice` tekil `tr-TR` istekleri kullanır; `movieDetailSlice` ve `tvDetailSlice` `append_to_response=credits,similar,videos,images` ile tek ana çağrıda detay+video+logo alır ve yalnızca Türkçe özet/başlık eksikse hafif `en-US` fallback atar (`Search.jsx` hâlâ çift dil birleştirme kullanır). `HeroSwiper` logoları aktif + 1 sonraki slide için lazy/cache'li çeker.
 - **Tür Listesi Ayrımı:** `Genres.jsx` ilk türü seçtiğinde `getMovieListByGenre` yalnızca `genreMovieList` alanını doldurur; `movieList` (`TOP 10` ve Trendler) etkilenmez.
-- **Global AutoNext:** `SeriesDetail` bölüm oynatırken sezon bölüm listesini ve `autoNext` tercihini `playerSlice`'a yazar; `PlayerModal` Vidking `ended` / `>= 99.9%` olayında tek-seferlik kilit ile `onEpisodeEnded` -> `advanceToNextEpisode()` tetikler.
+- **Global AutoNext:** `SeriesDetail` bölüm oynatırken sezon bölüm listesini ve `autoNext` tercihini `playerSlice`'a yazar; `PlayerModal` VidGold `ended` / `>= 99.9%` olayında tek-seferlik kilit ile `onEpisodeEnded` -> `advanceToNextEpisode()` tetikler.
 
 ## 3. Oynatıcı & İlerleme Kalıbı (`PlayerModal.jsx`, `src/constants/playerProgress.jsx`)
 - **Embed URL Oluşturucu (`buildPlayerSrc`):**
-  - Taban: `import.meta.env.VITE_PLAYER_BASE_URL || 'https://www.vidking.net/embed'`
-  - Film: `${playerBase}/movie/${tmdbId}?color=ea2a33&autoPlay=true[&startTime=...]`
-  - Dizi: `${playerBase}/tv/${tmdbId}/${season}/${episode}?color=ea2a33&autoPlay=true&nextEpisode=true&episodeSelector=true[&startTime=...]`
-- **Olay Dinleyici:** `window.addEventListener('message', handleMessage)` ile `payload?.type === 'PLAYER_EVENT'` dinlenir; `event.origin` değeri `getAllowedPlayerOrigins()` (Vidking / `VITE_PLAYER_BASE_URL` origin'i) ile doğrulanır. Iframe `referrerPolicy='strict-origin-when-cross-origin'` kullanır (Vidking oynatmayı bozmamak için `sandbox` eklenmez).
+  - Taban: `import.meta.env.VITE_PLAYER_BASE_URL || 'https://player.vidgold.net/embed'` (sondaki `/` temizlenir)
+  - Film: `${baseUrl}/movie/${tmdbId}?autoplay=true&primarycolor=ea2a33&secondarycolor=17171c&iconcolor=f7f7f8`
+  - Dizi: `${baseUrl}/tv/${tmdbId}/${season}/${episode}?autoplay=true&primarycolor=ea2a33&secondarycolor=17171c&iconcolor=f7f7f8&autonext=${autoNext}&showNextEpisode=true` (`showNextEpisode` büyük/küçük harf duyarlıdır)
+- **Iframe Özellikleri:** `allow="autoplay; fullscreen; picture-in-picture; encrypted-media"`, `allowFullScreen` ve `referrerPolicy="strict-origin-when-cross-origin"` kullanılır (VidGold oynatmayı bozmamak için `sandbox` eklenmez).
+- **Olay Dinleyici & `SET_TIME` Kaldığı Yerden Devam:**
+  - `window.addEventListener('message', handleMessage)` ile `msg?.type === 'PLAYER_EVENT'` dinlenir; `event.origin` değeri `getAllowedPlayerOrigins()` (`https://player.vidgold.net` ve varsa `VITE_PLAYER_BASE_URL` origin'i) ile doğrulanır.
+  - `msg.data` içinden `{ event, currentTime, duration, tmdbId, mediaType, season, episode }` okunur (`event`: `'play' | 'pause' | 'seeked' | 'timeupdate' | 'ended'`).
+  - Açılışta snapshot alınan `resumeTime > 5` ise ilk `'play'` veya `'timeupdate'` olayında tek seferlik ref kilidiyle `iframe.contentWindow.postMessage({ type: 'SET_TIME', time: Math.floor(resumeTime) }, targetOrigin)` gönderilir; URL query parametresi kullanılmaz ve sarma tamamlanmadan gelen ilk düşük saniyeli `timeupdate` olaylarının mevcut ilerlemeyi ezmesi önlenir.
 - **İlerleme Senkronizasyonu & Kota Koruması (`PlayerModal.jsx`, `watchProgressSlice.jsx`):**
   - Misafir kullanıcılar `localStorage` (`continue_movie_${id}`, `continue_episode_${seriesId}_${season}_${episode}`, `player-progress-${tmdbId}`) üzerinden çalışır; yerel/Redux güncellemesi playback sırasında 5 sn throttle ile yapılır.
   - Giriş yapmış kullanıcılar `localStorage`'ı kirletmeden Redux belleğini günceller ve `/api/watch-progress` ucuna **en az 20 sn throttle** ile + `pause`, `ended`, tam ekrandan çıkış ve oynatıcı kapanışı anlarında (aynı saniye tekrarını engelleyerek) yazar.

@@ -1,11 +1,11 @@
 # React Movie & TV App
 
-Bu proje, **React** kullanılarak geliştirilmiş bir dizi/film platformu arayüzüdür. İçerik verileri tamamen **TMDB API** üzerinden çekilmektedir. Projede herhangi bir video, film veya dizi dosyası depolanmamaktadır. Kullanıcılar, üçüncü parti video oynatıcısı olan **VidKing Player** aracılığıyla farklı sunucuları seçerek içerikleri izleyebilir.
+Bu proje, **React** kullanılarak geliştirilmiş bir dizi/film platformu arayüzüdür. İçerik verileri tamamen **TMDB API** üzerinden çekilmektedir. Projede herhangi bir video, film veya dizi dosyası depolanmamaktadır. Kullanıcılar, üçüncü parti video oynatıcısı olan **VidGold Player** aracılığıyla farklı sunucuları seçerek içerikleri izleyebilir.
 
 ## ✨ Özellikler
 
 * 📌 **TMDB API** ile dizi ve filmler hakkında detaylı bilgiler
-* 🎥 **VidKing Player entegrasyonu** (3. parti servis – tarafımızca içerik depolanmaz)
+* 🎥 **VidGold Player entegrasyonu** (3. parti servis – tarafımızca içerik depolanmaz)
 * 🔄 Kullanıcı istediği sunucudan oynatma seçebilir
 * 🖥️ Bazı içeriklerde **4K video** sunucu seçenekleri mevcut
 * 👤 **Kullanıcı girişi sistemi**

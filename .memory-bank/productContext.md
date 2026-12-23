@@ -24,8 +24,8 @@
 
 ### 5. Oynatma (`PlayerModal`)
 - Redux `player` dilimi üzerinden global modal olarak açılır (`App.jsx`).
-- Vidking embed URL'si açılır; 400ms sonra tam ekran denenir, body scroll kilitlenir ve sağ tık engellenir.
-- `PLAYER_EVENT` `postMessage` olayları yakalanır; modal kapatıldığında veya tam ekrandan çıkıldığında `localStorage` devam kaydı güncellenir.
+- VidGold embed URL'si açılır; 400ms sonra tam ekran denenir, body scroll kilitlenir ve sağ tık engellenir.
+- `PLAYER_EVENT` `postMessage` olayları yakalanır ve kaldığı yerden devam etme `SET_TIME` mesajı ile yapılır; misafir oturumda `localStorage`, girişli kullanıcıda `/api/watch-progress` güncellenir.
 
 ### 6. Kimlik Doğrulama & Hesap (`Navbar`, `AuthModal`, `UserMenu`)
 - Kullanıcı adı/şifre ile giriş (`/api/auth/login`) ve kayıt (`/api/auth/signup`); token/user `localStorage` içinde saklanır, sayfa açılışında `Navbar` `/api/auth/me` ile doğrular.

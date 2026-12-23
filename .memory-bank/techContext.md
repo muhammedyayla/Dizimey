@@ -38,7 +38,7 @@
 |---|---|---|
 | `VITE_API_KEY` | `src/constants/api.jsx:16` (TMDB v3 API anahtarı), `deploy.yml:40` | Zorunlu (yoksa tüm TMDB istekleri başarısız olur) |
 | `VITE_API_BASE_URL` | `AuthModal.jsx:6`, `navbar.jsx:16`, `deploy.yml:39` | Varsayılan: `http://localhost:3001/api` |
-| `VITE_PLAYER_BASE_URL` | `PlayerModal.jsx:13` | Opsiyonel; varsayılan: `https://www.vidking.net/embed` |
+| `VITE_PLAYER_BASE_URL` | `PlayerModal.jsx:11` | Opsiyonel; varsayılan: `https://player.vidgold.net/embed` |
 
 ### Backend (`server/index.js` `process.env.*`)
 | Değişken Adı | Kullanım Yeri | Not |
@@ -59,6 +59,6 @@
 ## 5. Dış Servisler
 - **TMDB API v3 (`https://api.themoviedb.org/3/*`):** İstemciden doğrudan `api_key` sorgu parametresiyle çağrılır (`src/constants/api.jsx`, `Search.jsx`, `SearchModal.jsx`).
 - **TMDB Görselleri & Proxy:** `https://image.tmdb.org/t/p/original` (`API_IMG`) ve kart küçük resimleri için üçüncü parti `https://wsrv.nl/` WebP proxy (`MovieCard`, `RecommendCard`, `ProviderContentCard`, `SearchModal`).
-- **Vidking Embed:** `https://www.vidking.net/embed/{movie|tv}/...` (`PlayerModal.jsx`).
+- **VidGold Embed:** `https://player.vidgold.net/embed/{movie|tv}/...` (`PlayerModal.jsx`, `SET_TIME` / `PLAYER_EVENT` `postMessage` protokolü).
 - **YouTube Embed:** `https://www.youtube.com/embed/{key}` (`MovieDetail`, `SeriesDetail`, `useTrailerHover` / `CardTrailerOverlay`).
 - **Neon PostgreSQL:** `pg.Pool` (`max: 10`, `idleTimeoutMillis: 30000`, `connectionTimeoutMillis: 30000`, `ssl: { rejectUnauthorized: false }`).

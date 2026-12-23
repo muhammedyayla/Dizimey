@@ -4,7 +4,7 @@
 - **Keşif & Listeleme:** `Home` sayfasında `HeroSwiper`, `TopRankCard` (Top 10), `MovieCard`, `WatchProviders` (TR bölgesi), `Genres` filtreleme, `Tabs` (En yüksek puanlı Film/Dizi).
 - **Arama:** `SearchModal` (debounce, 4 sekme, akordeon oynat/detay) ve `Search` sayfası (sayfalama).
 - **Detay Sayfaları:** `MovieDetail` ve `SeriesDetail` (fragman arka planı, TMDB logo, oyuncu kadrosu, benzer içerikler, sezon/bölüm listesi ve `episode-picker`).
-- **Oynatıcı:** Global `PlayerModal` (Vidking embed, mobil scroll kilidi, tam ekran tetikleme, misafir `localStorage` ve giriş yapmış kullanıcı için 20 sn throttle + `pause`/`ended`/kapanış tabanlı `/api/watch-progress` senkronizasyonu).
+- **Oynatıcı:** Global `PlayerModal` (VidGold embed, `SET_TIME` ile kaldığı yerden devam, mobil scroll kilidi, tam ekran tetikleme, misafir `localStorage` ve giriş yapmış kullanıcı için 20 sn throttle + `pause`/`ended`/kapanış tabanlı `/api/watch-progress` senkronizasyonu).
 - **Auth & Kullanıcı Verisi Senkronizasyonu:** `authSlice` + `AuthModal` + `Navbar` + `UserMenu` (`POST /api/auth/signup`, `POST /api/auth/login`, `GET /api/auth/me`) + `favoritesSlice` (`/api/watchlist`) + `watchProgressSlice` (`/api/watch-progress`) + `server/schema.sql` (Neon PostgreSQL + JWT).
 - **CI/CD:** GitHub Actions (`.github/workflows/deploy.yml`) ile GitHub Pages dağıtımı ve `vercel.json` + `api/index.js` ile Vercel serverless backend.
 
@@ -22,6 +22,7 @@
 - `2026-12-23` — P1.1 frontend bug'ları (watchlist `id`/`media_type`/`try-catch`, `genreMovieList` ayrımı, TMDB `append_to_response` + lazy `HeroSwiper` logoları, stale state & `useTrailerHover` race düzeltmesi, global `autoNext`) tamamlandı.
 - `2026-12-24` — P1.2 backend watchlist & watch-progress senkronizasyonu (`authSlice`, `watchProgressSlice`, çift modlu `favoritesSlice`, 20 sn throttle'lı `PlayerModal`), backend IDOR/input sertleştirmesi, serverless `pg.Pool` optimizasyonu ve `server/schema.sql` idempotent Neon migration tamamlandı (`7f4e80c`).
 - `2026-12-24` — P2 TMDB görsel boyut optimizasyonu ve çift slash temizliği (`buildTmdbImageUrl`), `CardTrailerOverlay` YouTube origin sınırlaması, ölü UI/rota temizliği, kullanılmayan dosya/6 npm paketi temizliği, auth rate-limit/global JSON hata middleware ve Redux error state + UI fallback tamamlandı.
+- `2026-12-24` — Video oynatıcı altyapısı Vidking'den tamamen **VidGold** (`https://player.vidgold.net/embed`) sistemine geçirildi: yeni embed URL/tema parametreleri (`primarycolor`, `secondarycolor`, `iconcolor`, `showNextEpisode`), VidGold origin doğrulaması, tek seferlik `SET_TIME` kaldığı yerden devam mekanizması ve proje geneli Vidking temizliği tamamlandı.
 
 ## Öncelikli Backlog (Denetim Sonucu)
 - **P0 (Güvenlik & Kırık Akış — Tamamlandı):**

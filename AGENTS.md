@@ -20,7 +20,7 @@ Her görevde önce `.memory-bank/activeContext.md`, ardından yalnızca aşağı
 - **Frontend:** React 18 + Vite 5 + Redux Toolkit + `HashRouter`. `vite.config.js` içindeki `base: '/Dizimey/'` GitHub Pages dağıtımıyla doğrudan bağlantılıdır; kök-göreli sert yönlendirmeler (`window.location.href = '/'`) GitHub Pages'te 404 üretir.
 - **Backend:** Express 4 (`server/index.js`), Vercel serverless giriş noktası `api/index.js` + `vercel.json` üzerinden sunulur. `api/index.js` export'unu kaldırma.
 - **Veritabanı:** Neon PostgreSQL (`pg.Pool`, parametreli SQL). Repo içinde migration scripti yoktur; tablo şema varsayımları `systemPatterns.md` içinde belgelenmiştir.
-- **Medya & Oynatıcı:** TMDB API (`src/constants/api.jsx`), Vidking embed oynatıcı (`src/components/player/PlayerModal.jsx`), YouTube fragman embed'leri.
+- **Medya & Oynatıcı:** TMDB API (`src/constants/api.jsx`), VidGold embed oynatıcı (`src/components/player/PlayerModal.jsx`), YouTube fragman embed'leri.
 - **Kimlik Doğrulama:** JWT + `bcryptjs` (`server/index.js`). Google OAuth geçmişte eklenip `e5963c1` commit'inde kaldırılmıştır; yeniden eklenecekse backend, frontend callback (`HashRouter` uyumlu) ve DB şeması birlikte tasarlanmalıdır.
 
 ## 4. Görev Sonu Güncelleme Kuralı
