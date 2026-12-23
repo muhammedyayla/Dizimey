@@ -10,14 +10,14 @@ CREATE TABLE IF NOT EXISTS users (
   username VARCHAR(255) NOT NULL,
   email VARCHAR(255) NOT NULL,
   password TEXT,
-  session_id VARCHAR(255),
+  session_id UUID,
   display_name VARCHAR(255),
   photo TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 -- Ensure columns exist on legacy installations without touching live rows
-ALTER TABLE users ADD COLUMN IF NOT EXISTS session_id VARCHAR(255);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS session_id UUID;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS display_name VARCHAR(255);
 ALTER TABLE users ADD COLUMN IF NOT EXISTS photo TEXT;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
@@ -38,7 +38,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_users_session_id
 CREATE TABLE IF NOT EXISTS watchlist (
   id SERIAL PRIMARY KEY,
   user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
-  session_id VARCHAR(255) NOT NULL,
+  session_id UUID NOT NULL,
   tmdb_id INTEGER NOT NULL,
   media_type VARCHAR(20) NOT NULL,
   title TEXT NOT NULL,
@@ -58,7 +58,7 @@ UPDATE watchlist w
 SET user_id = u.id
 FROM users u
 WHERE w.user_id IS NULL
-  AND w.session_id = u.session_id;
+  AND w.session_id::text = u.session_id::text;
 
 -- Deduplicate exact (session_id, tmdb_id, media_type) rows if any exist in live data
 -- before enforcing the unique index (keeps the most recently added row)
@@ -89,14 +89,14 @@ CREATE INDEX IF NOT EXISTS idx_watchlist_user_id
 CREATE TABLE IF NOT EXISTS watch_progress (
   id SERIAL PRIMARY KEY,
   user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
-  session_id VARCHAR(255) NOT NULL,
+  session_id UUID NOT NULL,
   tmdb_id INTEGER NOT NULL,
   media_type VARCHAR(20) NOT NULL,
   title TEXT NOT NULL,
   poster_path TEXT,
   backdrop_path TEXT,
   progress_percent DOUBLE PRECISION NOT NULL DEFAULT 0,
-  current_time DOUBLE PRECISION NOT NULL DEFAULT 0,
+  "current_time" DOUBLE PRECISION NOT NULL DEFAULT 0,
   total_duration DOUBLE PRECISION NOT NULL DEFAULT 0,
   season_number INTEGER NOT NULL DEFAULT -1,
   episode_number INTEGER NOT NULL DEFAULT -1,
@@ -110,7 +110,7 @@ ALTER TABLE watch_progress ADD COLUMN IF NOT EXISTS user_id INTEGER REFERENCES u
 ALTER TABLE watch_progress ADD COLUMN IF NOT EXISTS poster_path TEXT;
 ALTER TABLE watch_progress ADD COLUMN IF NOT EXISTS backdrop_path TEXT;
 ALTER TABLE watch_progress ADD COLUMN IF NOT EXISTS progress_percent DOUBLE PRECISION NOT NULL DEFAULT 0;
-ALTER TABLE watch_progress ADD COLUMN IF NOT EXISTS current_time DOUBLE PRECISION NOT NULL DEFAULT 0;
+ALTER TABLE watch_progress ADD COLUMN IF NOT EXISTS "current_time" DOUBLE PRECISION NOT NULL DEFAULT 0;
 ALTER TABLE watch_progress ADD COLUMN IF NOT EXISTS total_duration DOUBLE PRECISION NOT NULL DEFAULT 0;
 ALTER TABLE watch_progress ADD COLUMN IF NOT EXISTS season_number INTEGER NOT NULL DEFAULT -1;
 ALTER TABLE watch_progress ADD COLUMN IF NOT EXISTS episode_number INTEGER NOT NULL DEFAULT -1;
@@ -131,7 +131,7 @@ UPDATE watch_progress wp
 SET user_id = u.id
 FROM users u
 WHERE wp.user_id IS NULL
-  AND wp.session_id = u.session_id;
+  AND wp.session_id::text = u.session_id::text;
 
 -- Deduplicate exact (session_id, tmdb_id, media_type, season_number, episode_number) rows
 -- before enforcing the unique index required by ON CONFLICT

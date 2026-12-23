@@ -649,7 +649,7 @@ app.post('/api/watch-progress', verifyToken, enforceOwnUserScope, async (req, re
     // Upsert using PostgreSQL ON CONFLICT
     const result = await pool.query(
       `INSERT INTO watch_progress 
-       (session_id, tmdb_id, media_type, title, poster_path, backdrop_path, progress_percent, current_time, total_duration, season_number, episode_number, last_watched, updated_at)
+       (session_id, tmdb_id, media_type, title, poster_path, backdrop_path, progress_percent, "current_time", total_duration, season_number, episode_number, last_watched, updated_at)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NOW(), NOW())
        ON CONFLICT (session_id, tmdb_id, media_type, season_number, episode_number)
        DO UPDATE SET 
@@ -657,7 +657,7 @@ app.post('/api/watch-progress', verifyToken, enforceOwnUserScope, async (req, re
          poster_path = COALESCE(EXCLUDED.poster_path, watch_progress.poster_path),
          backdrop_path = COALESCE(EXCLUDED.backdrop_path, watch_progress.backdrop_path),
          progress_percent = EXCLUDED.progress_percent,
-         current_time = EXCLUDED.current_time,
+         "current_time" = EXCLUDED."current_time",
          total_duration = EXCLUDED.total_duration,
          last_watched = NOW(),
          updated_at = NOW()
