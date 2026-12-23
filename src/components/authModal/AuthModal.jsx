@@ -1,11 +1,13 @@
-import React, { useState, useEffect } from 'react'
+import { useState, useEffect } from 'react'
+import { useDispatch } from 'react-redux'
 import './AuthModal.css'
 import { MdClose, MdEmail, MdLock, MdPerson } from 'react-icons/md'
 import axios from 'axios'
-
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3001/api'
+import { API_BASE_URL } from '../../services/backendApi'
+import { setAuthSession } from '../../redux/slices/authSlice'
 
 const AuthModal = ({ open, onClose }) => {
+  const dispatch = useDispatch()
   const [isLogin, setIsLogin] = useState(true)
   const [formData, setFormData] = useState({
     username: '',
@@ -41,10 +43,9 @@ const AuthModal = ({ open, onClose }) => {
           password: formData.password
         })
         if (res.data.success) {
-          localStorage.setItem('user', JSON.stringify(res.data.user))
-          localStorage.setItem('token', res.data.token)
+          dispatch(setAuthSession({ user: res.data.user, token: res.data.token }))
+          setFormData({ username: '', email: '', password: '' })
           onClose()
-          window.location.reload()
         }
       } else {
         // Signup
@@ -54,10 +55,9 @@ const AuthModal = ({ open, onClose }) => {
           password: formData.password
         })
         if (res.data.success) {
-          localStorage.setItem('user', JSON.stringify(res.data.user))
-          localStorage.setItem('token', res.data.token)
+          dispatch(setAuthSession({ user: res.data.user, token: res.data.token }))
+          setFormData({ username: '', email: '', password: '' })
           onClose()
-          window.location.reload()
         }
       }
     } catch (err) {

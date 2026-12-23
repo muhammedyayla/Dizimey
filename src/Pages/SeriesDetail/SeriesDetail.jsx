@@ -7,7 +7,7 @@ import { API_IMG, API_TV_FIND_URL, API_KEY } from '../../constants/api'
 import { addToFavorite, removeFromFavorite } from '../../redux/slices/favoritesSlice'
 import { MdPlayArrow, MdAdd, MdCheck, MdSearch } from 'react-icons/md'
 import RecommendCard from '../../components/recommendCard/RecommendCard'
-import { getContinueEntry } from '../../constants/playerProgress'
+import { buildContinueKey } from '../../constants/playerProgress'
 import { setPlayerConfig, setAutoNext } from '../../redux/slices/playerSlice'
 import axios from 'axios'
 
@@ -16,6 +16,7 @@ const SeriesDetail = () => {
   const dispatch = useDispatch()
   const { tvDetail } = useSelector((store) => store.tvDetail)
   const { movies } = useSelector((store) => store.favorite)
+  const { entries: watchProgressEntries } = useSelector((store) => store.watchProgress)
   const player = useSelector((store) => store.player)
   const autoNext = player.autoNext
   const [isFavorite, setIsFavorite] = useState(false)
@@ -174,22 +175,24 @@ const SeriesDetail = () => {
     )
   }, [episodes, episodeSearch])
 
-  const episodeProgress = useMemo(
-    () =>
-      episodes.reduce((acc, ep) => {
-        const entry = getContinueEntry({
-          type: 'episode',
-          id: Number(id),
-          season: ep.season_number,
-          episode: ep.episode_number,
-        })
-        if (entry) {
-          acc[`${ep.season_number}-${ep.episode_number}`] = entry
-        }
-        return acc
-      }, {}),
-    [episodes, id]
-  )
+  const episodeProgress = useMemo(() => {
+    const entriesByKey = new Map(
+      (watchProgressEntries || []).map((entry) => [entry.key, entry])
+    )
+    return episodes.reduce((acc, ep) => {
+      const key = buildContinueKey({
+        type: 'episode',
+        id: Number(id),
+        season: ep.season_number,
+        episode: ep.episode_number,
+      })
+      const entry = entriesByKey.get(key)
+      if (entry) {
+        acc[`${ep.season_number}-${ep.episode_number}`] = entry
+      }
+      return acc
+    }, {})
+  }, [episodes, id, watchProgressEntries])
 
   const selectedEpisodeIndex = useMemo(
     () =>

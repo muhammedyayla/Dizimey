@@ -6,17 +6,19 @@ import tvDetailSliceReducer from './slices/tvDetailSlice'
 import favoritesSliceReducers from "./slices/favoritesSlice";
 import playerSliceReducer from './slices/playerSlice'
 import uiSliceReducer from './slices/uiSlice'
-
+import authSliceReducer from './slices/authSlice'
+import watchProgressSliceReducer from './slices/watchProgressSlice'
 
 export const store = configureStore({
-    reducer: {
-        genre: genreSliceReducer,
-        movieList: movieListSliceReducer,
-        movieDetail: movieDetailSliceReducers,
-        tvDetail: tvDetailSliceReducer,
-        favorite: favoritesSliceReducers,
-        player: playerSliceReducer,
-        ui: uiSliceReducer
-
-    }
+  reducer: {
+    auth: authSliceReducer,
+    genre: genreSliceReducer,
+    movieList: movieListSliceReducer,
+    movieDetail: movieDetailSliceReducers,
+    tvDetail: tvDetailSliceReducer,
+    favorite: favoritesSliceReducers,
+    watchProgress: watchProgressSliceReducer,
+    player: playerSliceReducer,
+    ui: uiSliceReducer,
+  },
 })

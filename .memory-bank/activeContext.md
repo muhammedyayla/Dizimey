@@ -1,14 +1,16 @@
 # Active Context — Dizimey
 
-**Son Güncelleme:** 2026-12-23
-**Aktif Faz:** P1.1 (Frontend Bug'ları + TMDB Optimizasyonu) tamamlandı; P1.2 (Backend Watchlist/Progress Senkronizasyonu + Neon DB Migration) için kullanıcı onayı bekleniyor.
+**Son Güncelleme:** 2026-12-24
+**Aktif Faz:** P1.2 (Backend Watchlist & Watch-Progress Senkronizasyonu + Neon DB Migration/Index & Serverless Pool) tamamlandı; Neon SQL Editor'de `server/schema.sql` manuel çalıştırılacak ve P2 (Temizlik, Görsel Performans, Ölü Kod) için kullanıcı onayı bekleniyor.
 
-## Son Tamamlananlar (P1.1 Paketi)
-- **Watchlist & Detay Bug'ları:** `favoritesSlice.jsx` içine `try/catch` + `Array.isArray` koruması ve `String(id)` + `media_type` eşleşmesi eklendi (`console.log` temizlendi); `MovieDetail.jsx` ve `SeriesDetail.jsx` detay sayfalarında silme çalışır hale getirildi; `SeriesDetail.jsx` favori eklerken `media_type: 'tv'` ve `name` gönderiyor.
-- **TMDB Optimizasyonu & `movieList` Ayrımı:** `movieListSlice.jsx` içine ayrı `genreMovieList[]` eklendi (`Genres` artık `TOP 10` / Trendler listesini ezmiyor), gereksiz paralel `en-US` çift istekleri kaldırıldı; `Home.jsx` / `genres.jsx` mevcut Redux verisi doluyken gereksiz yeniden fetch yapmıyor; `HeroSwiper.jsx` 10 toplu `/images` isteği yerine aktif + 1 sonraki slide için lazy/cache'li logo çekiyor (`include_image_language=en,null`); `movieDetailSlice.jsx` ve `tvDetailSlice.jsx` `append_to_response=credits,similar,videos,images` ile tek ana istekte birleştirildi (Türkçe özet/başlık eksikse hafif `en-US` fallback korunuyor).
-- **Stale State, Hover & AutoNext:** `MovieDetail`/`SeriesDetail` `:id` değişiminde `trailerKey`/`logoPath`/`seasonEpisodes` sıfırlıyor ve slice `pending` fazında eski detayı temizliyor; `useTrailerHover.jsx` unmount timer temizliği ve `isHoveredRef`/`requestIdRef` ile race-condition koruması eklendi; `playerSlice.jsx` (`autoNext`, `episodes`, `setAutoNext`, `advanceToNextEpisode`) + `App.jsx` + `PlayerModal.jsx` + `SeriesDetail.jsx` üzerinden `Auto Next` uçtan uca bağlandı.
+## Son Tamamlananlar (P1.2 Paketi)
+- **Neon DB Şema & Serverless Pool:** `server/schema.sql` idempotent migration dosyası oluşturuldu (`users`, `watchlist`, `watch_progress`, `ON CONFLICT` için unique index'ler, `user_id`/`session_id`/`username`/`email` index'leri ve canlı veriyi koruyan deduplikasyon/backfill). `server/index.js` içindeki `pg.Pool` Vercel serverless + Neon için optimize edildi (`max: 3` Vercel / `5` lokal, `idleTimeoutMillis: 10000/20000`, `allowExitOnIdle`, `pool.on('error')` ve güvenli TLS doğrulamalı SSL ayarı).
+- **Backend IDOR & Doğrulama:** `verifyToken` JWT'deki `id` + `sessionId` alanlarını zorunlu kılar; `enforceOwnUserScope` middleware'i `/api/watchlist*` ve `/api/watch-progress*` uçlarında body/query ile gelen yabancı `user_id`/`session_id` girişimlerini `403` ile engeller; `tmdb_id`, `media_type`, `season_number`, `episode_number` ve sayısal ilerleme alanları doğrulandı (`POST /api/watchlist` idempotent hale getirildi).
+- **Frontend Auth, Watchlist & Watch-Progress Senkronizasyonu:** `src/services/backendApi.jsx`, `authSlice.jsx` ve `watchProgressSlice.jsx` eklendi; `favoritesSlice.jsx` misafir (`localStorage`) + giriş yapmış kullanıcı (optimistik Redux + backend API) çift moduna geçirildi. Girişte/açılışta backend'den çekim yapılır, çıkışta oturum belleği temizlenip misafir verisi izole kalır.
+- **Kota Korumalı Oynatıcı İlerleme Senkronizasyonu:** `PlayerModal.jsx` Vidking `PLAYER_EVENT` olaylarını backend `/api/watch-progress` ucuna en az **20 sn throttle** ile ve yalnızca `pause`, `ended`, tam ekrandan çıkış ve oynatıcı kapanışında (aynı saniye tekrarını engelleyerek) gönderir; `resumeTime` snapshot'ı sayesinde ilerleme güncellemesi iframe'i yeniden yüklemez.
 
-## Sıradaki Önerilen Görev (P1.2 — Onay Bekliyor)
-- **Backend Watchlist & Watch-Progress Senkronizasyonu + Neon DB Migration:**
-  - Neon PostgreSQL `users`, `watchlist`, `watch_progress` şema/unique-constraint/index SQL dosyası + serverless pool ayarı.
-  - Giriş yapmış kullanıcılar için frontend watchlist ve izleme ilerlemesinin `/api/watchlist` ve `/api/watch-progress` ile senkronize edilmesi.
+## Sıradaki Önerilen Görev (P2 — Onay Bekliyor)
+- **Temizlik, Görsel Performans & Sunucu Sertleştirme:**
+  - Çift slash (`${API_IMG}/${path}`) ve `original` yerine boyutlu TMDB görselleri (`w500`/`w780`/`w1280`).
+  - Ölü `/history` rotası, no-op `UserMenu`/`MovieDetail` butonları, konsol logları ve kullanılmayan paket/dosyaların temizlenmesi.
+  - Sunucuda rate-limiting ve `helmet` güvenlik başlıkları.

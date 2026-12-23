@@ -4,12 +4,12 @@
 - **Keşif & Listeleme:** `Home` sayfasında `HeroSwiper`, `TopRankCard` (Top 10), `MovieCard`, `WatchProviders` (TR bölgesi), `Genres` filtreleme, `Tabs` (En yüksek puanlı Film/Dizi).
 - **Arama:** `SearchModal` (debounce, 4 sekme, akordeon oynat/detay) ve `Search` sayfası (sayfalama).
 - **Detay Sayfaları:** `MovieDetail` ve `SeriesDetail` (fragman arka planı, TMDB logo, oyuncu kadrosu, benzer içerikler, sezon/bölüm listesi ve `episode-picker`).
-- **Oynatıcı:** Global `PlayerModal` (Vidking embed, mobil scroll kilidi, tam ekran tetikleme, `localStorage` devam kaydı).
-- **Auth (Temel):** `AuthModal` + `Navbar` -> `POST /api/auth/signup`, `POST /api/auth/login`, `GET /api/auth/me` (Neon PostgreSQL + JWT).
+- **Oynatıcı:** Global `PlayerModal` (Vidking embed, mobil scroll kilidi, tam ekran tetikleme, misafir `localStorage` ve giriş yapmış kullanıcı için 20 sn throttle + `pause`/`ended`/kapanış tabanlı `/api/watch-progress` senkronizasyonu).
+- **Auth & Kullanıcı Verisi Senkronizasyonu:** `authSlice` + `AuthModal` + `Navbar` + `UserMenu` (`POST /api/auth/signup`, `POST /api/auth/login`, `GET /api/auth/me`) + `favoritesSlice` (`/api/watchlist`) + `watchProgressSlice` (`/api/watch-progress`) + `server/schema.sql` (Neon PostgreSQL + JWT).
 - **CI/CD:** GitHub Actions (`.github/workflows/deploy.yml`) ile GitHub Pages dağıtımı ve `vercel.json` + `api/index.js` ile Vercel serverless backend.
 
 ## Kısmen Tamamlanan / Bağlantısı Kopuk Alanlar
-- **Backend Watchlist & Watch Progress:** `server/index.js` içinde tüm CRUD endpoint'leri hazır ancak frontend (`favoritesSlice`, `PlayerModal`, `Home`, `MyList`) yalnızca `localStorage` kullanıyor.
+- **Neon Şema Uygulaması:** `server/schema.sql` repoya eklendi; canlı Neon veritabanında Neon SQL Editor üzerinden manuel çalıştırılması gerekiyor.
 - **Google OAuth:** `984035a`'da eklenip `e5963c1`'de kaldırıldı; P0 paketiyle `src/Pages/AuthCallback/`, `OAUTH_FIX_GUIDE.md` ve `server/.env.example` kalıntıları temizlendi. Eski OAuth kullanıcıları için `users.display_name/photo` sorgusu ve `login` null-password koruması bırakıldı.
 - **Oynatıcı & Dizi UX:** `MovieDetail.jsx`'teki 3 sekme butonu statik; `UserMenu.jsx`'teki Profil/Ayarlar öğeleri no-op; `MobileDrawer.jsx`'teki `/history` rotası tanımsız.
 - **Kullanılmayan Dosya/Paketler:** `src/components/movieList/movieList.jsx`, `server/test-connection.js` (eski MSSQL), `@mui/material`, `@emotion/*`, `react-loading`, `mssql`, `ngrok`.
@@ -22,6 +22,7 @@
 - `2026-12-23` — Tam kod denetimi, `AGENTS.md` ve `.memory-bank/` kurulumu tamamlandı.
 - `2026-12-23` — P0 güvenlik, auth, OAuth kalıntı temizliği, GitHub Pages logout yönlendirmesi ve `PlayerModal` Vidking origin doğrulaması tamamlandı (`3e51e95`).
 - `2026-12-23` — P1.1 frontend bug'ları (watchlist `id`/`media_type`/`try-catch`, `genreMovieList` ayrımı, TMDB `append_to_response` + lazy `HeroSwiper` logoları, stale state & `useTrailerHover` race düzeltmesi, global `autoNext`) tamamlandı.
+- `2026-12-24` — P1.2 backend watchlist & watch-progress senkronizasyonu (`authSlice`, `watchProgressSlice`, çift modlu `favoritesSlice`, 20 sn throttle'lı `PlayerModal`), backend IDOR/input sertleştirmesi, serverless `pg.Pool` optimizasyonu ve `server/schema.sql` idempotent Neon migration tamamlandı.
 
 ## Öncelikli Backlog (Denetim Sonucu)
 - **P0 (Güvenlik & Kırık Akış — Tamamlandı):**
@@ -34,9 +35,10 @@
   - [x] `Home.jsx` / `Genres.jsx` / `movieListSlice.jsx` / `HeroSwiper.jsx`: Ayrı `genreMovieList` alanı (TOP 10'u ezmez), tekil `tr-TR` liste istekleri, lazy/cache'li hero logo çekimi ve `append_to_response=credits,similar,videos,images` (EN fallback korunarak).
   - [x] `MovieDetail.jsx` / `SeriesDetail.jsx` / `useTrailerHover.jsx`: `:id` değişiminde `trailerKey`/`logoPath` sıfırlanması, unmount timer & yarış durumu koruması.
   - [x] `playerSlice.jsx` / `App.jsx` / `PlayerModal.jsx` / `SeriesDetail.jsx`: Global `autoNext` bölüm geçişi.
-- **P1.2 (Backend Senkronizasyon & DB — Onay Bekliyor):**
-  - [ ] Neon DB migration/schema SQL dosyasının repoya eklenmesi (`users`, `watchlist`, `watch_progress` + indexler) ve serverless pool ayarı (`max` düşürülmesi / SSL doğrulaması).
-  - [ ] Frontend watchlist & watch-progress verilerinin `/api/watchlist` ve `/api/watch-progress` ile senkronize edilmesi.
+- **P1.2 (Backend Senkronizasyon & DB — Tamamlandı):**
+  - [x] Neon DB idempotent migration/schema SQL dosyası (`server/schema.sql`: `users`, `watchlist`, `watch_progress`, unique constraint + indexler) ve serverless `pg.Pool` optimizasyonu (`max: 3/5`, `idleTimeoutMillis`, güvenli TLS SSL).
+  - [x] Backend `/api/watchlist` & `/api/watch-progress` IDOR koruması (`enforceOwnUserScope` + JWT-only `sessionId`) ve input doğrulama.
+  - [x] Frontend misafir/girişli çift modlu `authSlice`, `favoritesSlice`, `watchProgressSlice` senkronizasyonu ve `PlayerModal` 20 sn throttle + `pause`/`ended`/kapanış kota koruması.
 - **P2 (Temizlik, Görsel Performans, Ölü Kod):**
   - [ ] Çift slash (`${API_IMG}/${path}`) ve `original` yerine boyutlu TMDB görselleri (`w500`/`w780`/`w1280`).
   - [ ] Ölü `/history` rotası, no-op `UserMenu` / `MovieDetail` butonları, konsol logları ve kullanılmayan paket/dosyaların temizlenmesi.

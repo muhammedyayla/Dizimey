@@ -1,3 +1,4 @@
+/* eslint-env node */
 import express from 'express'
 import cors from 'cors'
 import pg from 'pg'
@@ -62,29 +63,79 @@ const corsOptions = {
 app.use(cors(corsOptions))
 app.use(express.json())
 
-// PostgreSQL connection pool
+// PostgreSQL connection pool (optimized for Vercel serverless + Neon)
 const { Pool } = pg
 let pool = null
+
+const resolveSslConfig = (connectionString) => {
+  if (process.env.DB_SSL === 'false') {
+    return false
+  }
+
+  let isLocalHost = false
+  let requiresSsl = Boolean(process.env.DATABASE_URL)
+
+  try {
+    const parsedUrl = new URL(connectionString)
+    const hostname = (parsedUrl.hostname || '').toLowerCase()
+    const sslMode = (parsedUrl.searchParams.get('sslmode') || '').toLowerCase()
+
+    isLocalHost = hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '::1'
+    if (sslMode === 'disable') return false
+    if (sslMode === 'require' || sslMode === 'verify-ca' || sslMode === 'verify-full') {
+      requiresSsl = true
+    } else if (isLocalHost) {
+      requiresSsl = false
+    }
+  } catch {
+    // Fallback to env-driven SSL check
+  }
+
+  if (!requiresSsl) return false
+
+  return {
+    rejectUnauthorized: process.env.DB_SSL_REJECT_UNAUTHORIZED !== 'false'
+  }
+}
+
+const getConnectionString = () => {
+  if (process.env.DATABASE_URL) return process.env.DATABASE_URL
+  if (!process.env.DB_HOST || !process.env.DB_USER || !process.env.DB_NAME) {
+    return null
+  }
+  const port = process.env.DB_PORT || 5432
+  return `postgresql://${process.env.DB_USER}:${process.env.DB_PASSWORD}@${process.env.DB_HOST}:${port}/${process.env.DB_NAME}?sslmode=require`
+}
+
+const parsePoolMax = () => {
+  const configured = Number.parseInt(process.env.DB_POOL_MAX || '', 10)
+  if (Number.isInteger(configured) && configured >= 1 && configured <= 10) {
+    return configured
+  }
+  return process.env.VERCEL ? 3 : 5
+}
 
 const connectDB = async () => {
   try {
     if (!pool) {
-      const connectionString = process.env.DATABASE_URL ||
-        `postgresql://${process.env.DB_USER}:${process.env.DB_PASSWORD}@${process.env.DB_HOST}:${process.env.DB_PORT}/${process.env.DB_NAME}?sslmode=require`
+      const connectionString = getConnectionString()
+      if (!connectionString) {
+        console.error('Database connection configuration is missing (DATABASE_URL or DB_HOST/DB_USER/DB_NAME)')
+        return null
+      }
 
       pool = new Pool({
         connectionString,
-        ssl: process.env.DATABASE_URL ? { rejectUnauthorized: false } : false,
-        max: 10,
-        idleTimeoutMillis: 30000,
-        connectionTimeoutMillis: 30000
+        ssl: resolveSslConfig(connectionString),
+        max: parsePoolMax(),
+        idleTimeoutMillis: process.env.VERCEL ? 10000 : 20000,
+        connectionTimeoutMillis: 10000,
+        allowExitOnIdle: Boolean(process.env.VERCEL)
       })
 
-      const client = await pool.connect()
-      const result = await client.query('SELECT version()')
-      console.log('PostgreSQL Database connected successfully')
-      console.log('Database version:', result.rows[0].version.substring(0, 50) + '...')
-      client.release()
+      pool.on('error', (err) => {
+        console.error('Unexpected PostgreSQL idle client error:', err.message)
+      })
     }
     return pool
   } catch (error) {
@@ -93,10 +144,6 @@ const connectDB = async () => {
     return null
   }
 }
-
-connectDB().catch(() => {
-  console.error('Initial database connection failed, will retry on first request')
-})
 
 // Middleware to verify JWT token (Authorization Bearer header only)
 const verifyToken = (req, res, next) => {
@@ -109,11 +156,72 @@ const verifyToken = (req, res, next) => {
 
   try {
     const decoded = jwt.verify(token, JWT_SECRET)
-    req.user = decoded
+    const sessionId = typeof decoded?.sessionId === 'string' ? decoded.sessionId.trim() : ''
+    if (!decoded?.id || !sessionId) {
+      return res.status(401).json({ success: false, message: 'Geçersiz token oturumu' })
+    }
+
+    req.user = {
+      id: decoded.id,
+      username: decoded.username,
+      sessionId
+    }
     next()
-  } catch (error) {
+  } catch {
     return res.status(401).json({ success: false, message: 'Geçersiz token' })
   }
+}
+
+// IDOR protection: user identity must come exclusively from the verified JWT.
+// Reject requests attempting to read/write another user's ID or session_id via body/query.
+const enforceOwnUserScope = (req, res, next) => {
+  const sources = [req.query, req.body]
+  const authUserId = String(req.user.id)
+  const authSessionId = String(req.user.sessionId)
+
+  for (const source of sources) {
+    if (!source || typeof source !== 'object') continue
+
+    const providedUserId = source.user_id ?? source.userId
+    if (providedUserId !== undefined && providedUserId !== null && String(providedUserId) !== authUserId) {
+      return res.status(403).json({
+        success: false,
+        message: 'Başka bir kullanıcıya ait verilere erişim yetkiniz yok'
+      })
+    }
+
+    const providedSessionId = source.session_id ?? source.sessionId
+    if (providedSessionId !== undefined && providedSessionId !== null && String(providedSessionId) !== authSessionId) {
+      return res.status(403).json({
+        success: false,
+        message: 'Başka bir kullanıcıya ait verilere erişim yetkiniz yok'
+      })
+    }
+  }
+
+  next()
+}
+
+const parsePositiveInt = (value) => {
+  const parsed = Number.parseInt(String(value ?? ''), 10)
+  if (!Number.isInteger(parsed) || parsed <= 0 || String(parsed) !== String(value).trim()) {
+    return null
+  }
+  return parsed
+}
+
+const normalizeMediaType = (value) => {
+  const normalized = String(value ?? '').trim().toLowerCase()
+  if (normalized === 'movie' || normalized === 'tv') {
+    return normalized
+  }
+  return null
+}
+
+const parseFiniteNumber = (value, fallback = 0) => {
+  if (value === undefined || value === null || value === '') return fallback
+  const num = Number(value)
+  return Number.isFinite(num) ? num : fallback
 }
 
 // Health check endpoint
@@ -261,8 +369,8 @@ app.get('/api/auth/me', verifyToken, async (req, res) => {
     }
 
     const result = await pool.query(
-      'SELECT id, username, email, session_id, display_name, photo FROM users WHERE session_id = $1',
-      [req.user.sessionId]
+      'SELECT id, username, email, session_id, display_name, photo FROM users WHERE id = $1 AND session_id = $2',
+      [req.user.id, req.user.sessionId]
     )
 
     if (result.rows.length === 0) {
@@ -277,7 +385,7 @@ app.get('/api/auth/me', verifyToken, async (req, res) => {
 })
 
 // Watchlist Routes
-app.get('/api/watchlist', verifyToken, async (req, res) => {
+app.get('/api/watchlist', verifyToken, enforceOwnUserScope, async (req, res) => {
   try {
     const pool = await connectDB()
     if (!pool) {
@@ -296,13 +404,21 @@ app.get('/api/watchlist', verifyToken, async (req, res) => {
   }
 })
 
-app.post('/api/watchlist', verifyToken, async (req, res) => {
+app.post('/api/watchlist', verifyToken, enforceOwnUserScope, async (req, res) => {
   try {
     const { tmdb_id, media_type, title, poster_path, vote_average } = req.body
+    const parsedTmdbId = parsePositiveInt(tmdb_id)
+    const normalizedMediaType = normalizeMediaType(media_type)
+    const cleanTitle = typeof title === 'string' ? title.trim().slice(0, 500) : ''
 
-    if (!tmdb_id || !media_type || !title) {
-      return res.status(400).json({ success: false, message: 'Eksik bilgi' })
+    if (!parsedTmdbId || !normalizedMediaType || !cleanTitle) {
+      return res.status(400).json({ success: false, message: 'Geçersiz veya eksik watchlist bilgisi' })
     }
+
+    const parsedVoteAverage =
+      vote_average === undefined || vote_average === null || vote_average === ''
+        ? null
+        : parseFiniteNumber(vote_average, null)
 
     const pool = await connectDB()
     if (!pool) {
@@ -311,30 +427,54 @@ app.post('/api/watchlist', verifyToken, async (req, res) => {
 
     const check = await pool.query(
       'SELECT * FROM watchlist WHERE session_id = $1 AND tmdb_id = $2 AND media_type = $3',
-      [req.user.sessionId, tmdb_id, media_type]
+      [req.user.sessionId, parsedTmdbId, normalizedMediaType]
     )
 
     if (check.rows.length > 0) {
-      return res.status(400).json({ success: false, message: 'Zaten listede' })
+      return res.json({ success: true, item: check.rows[0], alreadyExists: true })
     }
 
-    const result = await pool.query(
-      `INSERT INTO watchlist (session_id, tmdb_id, media_type, title, poster_path, vote_average, added_at)
-       VALUES ($1, $2, $3, $4, $5, $6, NOW())
-       RETURNING *`,
-      [req.user.sessionId, tmdb_id, media_type, title, poster_path || null, vote_average || null]
-    )
+    try {
+      const result = await pool.query(
+        `INSERT INTO watchlist (session_id, tmdb_id, media_type, title, poster_path, vote_average, added_at)
+         VALUES ($1, $2, $3, $4, $5, $6, NOW())
+         RETURNING *`,
+        [
+          req.user.sessionId,
+          parsedTmdbId,
+          normalizedMediaType,
+          cleanTitle,
+          typeof poster_path === 'string' && poster_path.trim() ? poster_path.trim() : null,
+          parsedVoteAverage
+        ]
+      )
 
-    res.json({ success: true, item: result.rows[0] })
+      return res.json({ success: true, item: result.rows[0] })
+    } catch (insertError) {
+      // Handle race-condition unique constraint violations idempotently
+      if (insertError?.code === '23505') {
+        const existing = await pool.query(
+          'SELECT * FROM watchlist WHERE session_id = $1 AND tmdb_id = $2 AND media_type = $3',
+          [req.user.sessionId, parsedTmdbId, normalizedMediaType]
+        )
+        return res.json({ success: true, item: existing.rows[0] || null, alreadyExists: true })
+      }
+      throw insertError
+    }
   } catch (error) {
     console.error('Add watchlist error:', error)
     res.status(500).json({ success: false, message: 'Sunucu hatası' })
   }
 })
 
-app.delete('/api/watchlist/:tmdbId/:mediaType', verifyToken, async (req, res) => {
+app.delete('/api/watchlist/:tmdbId/:mediaType', verifyToken, enforceOwnUserScope, async (req, res) => {
   try {
-    const { tmdbId, mediaType } = req.params
+    const parsedTmdbId = parsePositiveInt(req.params.tmdbId)
+    const normalizedMediaType = normalizeMediaType(req.params.mediaType)
+
+    if (!parsedTmdbId || !normalizedMediaType) {
+      return res.status(400).json({ success: false, message: 'Geçersiz içerik kimliği' })
+    }
 
     const pool = await connectDB()
     if (!pool) {
@@ -343,7 +483,7 @@ app.delete('/api/watchlist/:tmdbId/:mediaType', verifyToken, async (req, res) =>
 
     await pool.query(
       'DELETE FROM watchlist WHERE session_id = $1 AND tmdb_id = $2 AND media_type = $3',
-      [req.user.sessionId, tmdbId, mediaType]
+      [req.user.sessionId, parsedTmdbId, normalizedMediaType]
     )
 
     res.json({ success: true, message: 'Listeden çıkarıldı' })
@@ -354,7 +494,7 @@ app.delete('/api/watchlist/:tmdbId/:mediaType', verifyToken, async (req, res) =>
 })
 
 // Watch Progress Routes
-app.get('/api/watch-progress', verifyToken, async (req, res) => {
+app.get('/api/watch-progress', verifyToken, enforceOwnUserScope, async (req, res) => {
   try {
     const pool = await connectDB()
     if (!pool) {
@@ -375,7 +515,7 @@ app.get('/api/watch-progress', verifyToken, async (req, res) => {
   }
 })
 
-app.post('/api/watch-progress', verifyToken, async (req, res) => {
+app.post('/api/watch-progress', verifyToken, enforceOwnUserScope, async (req, res) => {
   try {
     const {
       tmdb_id,
@@ -390,8 +530,31 @@ app.post('/api/watch-progress', verifyToken, async (req, res) => {
       episode_number
     } = req.body
 
-    if (!tmdb_id || !media_type || !title) {
-      return res.status(400).json({ success: false, message: 'Eksik bilgi' })
+    const parsedTmdbId = parsePositiveInt(tmdb_id)
+    const normalizedMediaType = normalizeMediaType(media_type)
+    const cleanTitle = typeof title === 'string' ? title.trim().slice(0, 500) : ''
+
+    if (!parsedTmdbId || !normalizedMediaType || !cleanTitle) {
+      return res.status(400).json({ success: false, message: 'Geçersiz veya eksik ilerleme bilgisi' })
+    }
+
+    const safeCurrentTime = Math.max(0, parseFiniteNumber(current_time, 0))
+    const safeTotalDuration = Math.max(0, parseFiniteNumber(total_duration, 0))
+    const computedPercent = safeTotalDuration > 0
+      ? (safeCurrentTime / safeTotalDuration) * 100
+      : 0
+    const safeProgressPercent = Math.min(
+      100,
+      Math.max(0, parseFiniteNumber(progress_percent, computedPercent))
+    )
+
+    let safeSeasonNumber = -1
+    let safeEpisodeNumber = -1
+    if (normalizedMediaType === 'tv') {
+      const parsedSeason = parsePositiveInt(season_number)
+      const parsedEpisode = parsePositiveInt(episode_number)
+      safeSeasonNumber = parsedSeason ?? -1
+      safeEpisodeNumber = parsedEpisode ?? -1
     }
 
     const pool = await connectDB()
@@ -406,6 +569,9 @@ app.post('/api/watch-progress', verifyToken, async (req, res) => {
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NOW(), NOW())
        ON CONFLICT (session_id, tmdb_id, media_type, season_number, episode_number)
        DO UPDATE SET 
+         title = COALESCE(NULLIF(EXCLUDED.title, ''), watch_progress.title),
+         poster_path = COALESCE(EXCLUDED.poster_path, watch_progress.poster_path),
+         backdrop_path = COALESCE(EXCLUDED.backdrop_path, watch_progress.backdrop_path),
          progress_percent = EXCLUDED.progress_percent,
          current_time = EXCLUDED.current_time,
          total_duration = EXCLUDED.total_duration,
@@ -413,10 +579,17 @@ app.post('/api/watch-progress', verifyToken, async (req, res) => {
          updated_at = NOW()
        RETURNING *`,
       [
-        req.user.sessionId, tmdb_id, media_type, title,
-        poster_path || null, backdrop_path || null,
-        progress_percent || 0, current_time || 0, total_duration || 0,
-        season_number || -1, episode_number || -1
+        req.user.sessionId,
+        parsedTmdbId,
+        normalizedMediaType,
+        cleanTitle,
+        typeof poster_path === 'string' && poster_path.trim() ? poster_path.trim() : null,
+        typeof backdrop_path === 'string' && backdrop_path.trim() ? backdrop_path.trim() : null,
+        safeProgressPercent,
+        safeCurrentTime,
+        safeTotalDuration,
+        safeSeasonNumber,
+        safeEpisodeNumber
       ]
     )
 
@@ -427,37 +600,39 @@ app.post('/api/watch-progress', verifyToken, async (req, res) => {
   }
 })
 
-app.delete('/api/watch-progress/:tmdbId/:mediaType', verifyToken, async (req, res) => {
+app.delete('/api/watch-progress/:tmdbId/:mediaType', verifyToken, enforceOwnUserScope, async (req, res) => {
   try {
-    const { tmdbId, mediaType } = req.params
-    const seasonNumber = req.query.season ? parseInt(req.query.season) : null
-    const episodeNumber = req.query.episode ? parseInt(req.query.episode) : null
+    const parsedTmdbId = parsePositiveInt(req.params.tmdbId)
+    const normalizedMediaType = normalizeMediaType(req.params.mediaType)
+
+    if (!parsedTmdbId || !normalizedMediaType) {
+      return res.status(400).json({ success: false, message: 'Geçersiz içerik kimliği' })
+    }
+
+    const seasonNumber = req.query.season !== undefined && req.query.season !== ''
+      ? parsePositiveInt(req.query.season)
+      : null
+    const episodeNumber = req.query.episode !== undefined && req.query.episode !== ''
+      ? parsePositiveInt(req.query.episode)
+      : null
 
     const pool = await connectDB()
     if (!pool) {
       return res.status(503).json({ success: false, message: 'Veritabanı bağlantısı kurulamadı' })
     }
 
-    let query = 'DELETE FROM watch_progress WHERE session_id = $1 AND tmdb_id = $2 AND media_type = $3'
-    const params = [req.user.sessionId, tmdbId, mediaType]
+    const targetSeason = normalizedMediaType === 'tv' && seasonNumber !== null ? seasonNumber : -1
+    const targetEpisode = normalizedMediaType === 'tv' && episodeNumber !== null ? episodeNumber : -1
 
-    if (seasonNumber !== null && seasonNumber !== -1) {
-      query += ' AND season_number = $4'
-      params.push(seasonNumber)
-      if (episodeNumber !== null && episodeNumber !== -1) {
-        query += ' AND episode_number = $5'
-        params.push(episodeNumber)
-      } else {
-        query += ' AND episode_number = -1'
-      }
-    } else if (episodeNumber !== null && episodeNumber !== -1) {
-      query += ' AND season_number = -1 AND episode_number = $4'
-      params.push(episodeNumber)
-    } else {
-      query += ' AND season_number = -1 AND episode_number = -1'
-    }
-
-    await pool.query(query, params)
+    await pool.query(
+      `DELETE FROM watch_progress
+       WHERE session_id = $1
+         AND tmdb_id = $2
+         AND media_type = $3
+         AND season_number = $4
+         AND episode_number = $5`,
+      [req.user.sessionId, parsedTmdbId, normalizedMediaType, targetSeason, targetEpisode]
+    )
 
     res.json({ success: true, message: 'İlerleme silindi' })
   } catch (error) {

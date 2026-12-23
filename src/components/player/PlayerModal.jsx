@@ -1,12 +1,17 @@
 import { getContinueEntry, buildContinueKey } from '../../constants/playerProgress'
 import { MdMovieFilter } from 'react-icons/md'
-import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { useState, useEffect, useRef, useMemo, useCallback } from 'react'
+import { useDispatch, useSelector } from 'react-redux'
+import {
+  syncWatchProgressToBackend,
+  upsertWatchProgressLocal,
+} from '../../redux/slices/watchProgressSlice'
 import './playerModal.css'
-
-
 
 const BRAND_COLOR = 'ea2a33'
 const DEFAULT_PLAYER_BASE_URL = 'https://www.vidking.net/embed'
+const BACKEND_PROGRESS_THROTTLE_MS = 20000
+const LOCAL_PROGRESS_THROTTLE_MS = 5000
 
 const getAllowedPlayerOrigins = () => {
   const playerBase = import.meta.env.VITE_PLAYER_BASE_URL || DEFAULT_PLAYER_BASE_URL
@@ -63,6 +68,10 @@ const PlayerModal = ({
   onEpisodeEnded,
   onPlayerEvent,
 }) => {
+  const dispatch = useDispatch()
+  const isAuthenticated = useSelector((state) => state.auth.isAuthenticated)
+  const watchProgressEntries = useSelector((state) => state.watchProgress.entries)
+
   const [season, setSeason] = useState(initialSeason || 1)
   const [episode, setEpisode] = useState(initialEpisode || 1)
   const [lastEvent, setLastEvent] = useState(null)
@@ -71,6 +80,13 @@ const PlayerModal = ({
   const playerWrapperRef = useRef(null)
   const autoAdvanceLockRef = useRef(null)
   const lastEventRef = useRef(null)
+  const watchProgressEntriesRef = useRef(watchProgressEntries)
+  const lastLocalSyncAtRef = useRef(0)
+  const lastBackendSyncAtRef = useRef(0)
+  const lastBackendSyncTimeRef = useRef(null)
+  const lastBackendSyncKeyRef = useRef(null)
+
+  watchProgressEntriesRef.current = watchProgressEntries
 
   const continueMeta = useMemo(() => {
     if (!tmdbId) return null
@@ -85,43 +101,93 @@ const PlayerModal = ({
     }
   }, [tmdbId, mediaType, season, episode, title, posterPath])
 
+  // Snapshot resume time once per opened item/episode so progress updates never reload the iframe
   const resumeTime = useMemo(() => {
-    if (!continueMeta) return 0
-    const entry = getContinueEntry(continueMeta)
-    if (!entry) return 0
-    return Number(entry.time) || 0
-  }, [continueMeta])
-
-  const persistContinueProgress = useCallback((manualEvent = null) => {
-    if (!continueMeta) return
-    const eventToUse = manualEvent || lastEventRef.current
-    if (!eventToUse) return
-
-    const rawTime = Number(eventToUse.currentTime ?? eventToUse.time ?? eventToUse.current_time)
-    const rawDuration = Number(eventToUse.duration ?? eventToUse.totalDuration ?? eventToUse.total_duration)
-    if (!Number.isFinite(rawTime) || !Number.isFinite(rawDuration) || rawDuration <= 0) return
-
-    const payload = {
-      time: Math.max(0, rawTime),
-      duration: Math.max(1, rawDuration),
-      title: continueMeta.title,
-      poster_path: continueMeta.poster_path,
-      type: continueMeta.type,
-      id: continueMeta.id,
-      updatedAt: Date.now(),
+    if (!open || !continueMeta) return 0
+    const targetKey = buildContinueKey(continueMeta)
+    const syncedEntry = (watchProgressEntriesRef.current || []).find(
+      (entry) => entry.key === targetKey
+    )
+    if (syncedEntry) return Number(syncedEntry.time) || 0
+    if (!isAuthenticated) {
+      const localEntry = getContinueEntry(continueMeta)
+      if (localEntry) return Number(localEntry.time) || 0
     }
+    return 0
+  }, [open, continueMeta, isAuthenticated])
 
-    if (continueMeta.type === 'episode') {
-      payload.season = continueMeta.season
-      payload.episode = continueMeta.episode
-    }
+  const persistContinueProgress = useCallback(
+    (manualEvent = null, { forceBackend = false, forceLocal = true } = {}) => {
+      if (!continueMeta) return
+      const eventToUse = manualEvent || lastEventRef.current
+      if (!eventToUse) return
 
-    const key = buildContinueKey(continueMeta)
-    localStorage.setItem(key, JSON.stringify(payload))
-  }, [continueMeta])
+      const rawTime = Number(eventToUse.currentTime ?? eventToUse.time ?? eventToUse.current_time)
+      const rawDuration = Number(eventToUse.duration ?? eventToUse.totalDuration ?? eventToUse.total_duration)
+      if (!Number.isFinite(rawTime) || !Number.isFinite(rawDuration) || rawDuration <= 0) return
+
+      const key = buildContinueKey(continueMeta)
+      const now = Date.now()
+      const safeTime = Math.max(0, rawTime)
+      const safeDuration = Math.max(1, rawDuration)
+      const progressPercent = Math.min(100, Math.max(0, (safeTime / safeDuration) * 100))
+
+      const payload = {
+        key,
+        time: safeTime,
+        duration: safeDuration,
+        progress_percent: progressPercent,
+        title: continueMeta.title,
+        poster_path: continueMeta.poster_path,
+        type: continueMeta.type,
+        media_type: continueMeta.type === 'episode' ? 'tv' : 'movie',
+        id: continueMeta.id,
+        updatedAt: now,
+      }
+
+      if (continueMeta.type === 'episode') {
+        payload.season = continueMeta.season
+        payload.episode = continueMeta.episode
+      }
+
+      const shouldUpdateLocal =
+        forceLocal || now - lastLocalSyncAtRef.current >= LOCAL_PROGRESS_THROTTLE_MS
+
+      if (shouldUpdateLocal) {
+        lastLocalSyncAtRef.current = now
+        dispatch(
+          upsertWatchProgressLocal({
+            entry: payload,
+            persistGuest: !isAuthenticated,
+          })
+        )
+      }
+
+      if (!isAuthenticated) return
+
+      const isSameItem = lastBackendSyncKeyRef.current === key
+      const elapsedSinceBackendSync = now - lastBackendSyncAtRef.current
+      const timeDelta =
+        isSameItem && lastBackendSyncTimeRef.current !== null
+          ? Math.abs(safeTime - lastBackendSyncTimeRef.current)
+          : Infinity
+
+      const shouldSyncBackend = forceBackend
+        ? (!isSameItem || timeDelta >= 1)
+        : elapsedSinceBackendSync >= BACKEND_PROGRESS_THROTTLE_MS && (!isSameItem || timeDelta >= 2)
+
+      if (shouldSyncBackend) {
+        lastBackendSyncAtRef.current = now
+        lastBackendSyncTimeRef.current = safeTime
+        lastBackendSyncKeyRef.current = key
+        dispatch(syncWatchProgressToBackend(payload))
+      }
+    },
+    [continueMeta, dispatch, isAuthenticated]
+  )
 
   const closePlayer = useCallback(() => {
-    persistContinueProgress()
+    persistContinueProgress(null, { forceBackend: true, forceLocal: true })
     onClose()
   }, [persistContinueProgress, onClose])
 
@@ -216,7 +282,7 @@ const PlayerModal = ({
 
     const onFullscreenChange = () => {
       if (!document.fullscreenElement) {
-        persistContinueProgress()
+        persistContinueProgress(null, { forceBackend: true, forceLocal: true })
       }
     }
 
@@ -242,18 +308,27 @@ const PlayerModal = ({
           const eventData = payload.data
           lastEventRef.current = eventData
           setLastEvent(eventData)
-          localStorage.setItem(`player-progress-${tmdbId}`, JSON.stringify(eventData))
+
+          if (!isAuthenticated) {
+            try {
+              localStorage.setItem(`player-progress-${tmdbId}`, JSON.stringify(eventData))
+            } catch {
+              // Storage quota or private mode error
+            }
+          }
+
           if (typeof onPlayerEvent === 'function') {
             onPlayerEvent(eventData)
           }
 
-          if (mediaType === 'tv' && autoNext && typeof onEpisodeEnded === 'function' && eventData) {
+          if (eventData) {
             const eventName = String(eventData.event || '').toLowerCase()
             const progress = Number(eventData.progress || 0)
             const rawTime = Number(eventData.currentTime ?? eventData.time ?? eventData.current_time)
             const rawDuration = Number(
               eventData.duration ?? eventData.totalDuration ?? eventData.total_duration
             )
+            const isPaused = eventName.includes('pause')
             const hasEnded =
               eventName.includes('ended') ||
               progress >= 99.9 ||
@@ -262,10 +337,17 @@ const PlayerModal = ({
                 rawDuration > 0 &&
                 rawTime / rawDuration >= 0.999)
 
-            if (hasEnded && autoAdvanceLockRef.current !== currentEpisodeKey) {
-              autoAdvanceLockRef.current = currentEpisodeKey
-              persistContinueProgress(eventData)
-              onEpisodeEnded()
+            if (isPaused || hasEnded) {
+              persistContinueProgress(eventData, { forceBackend: true, forceLocal: true })
+            } else {
+              persistContinueProgress(eventData, { forceBackend: false, forceLocal: false })
+            }
+
+            if (mediaType === 'tv' && autoNext && typeof onEpisodeEnded === 'function') {
+              if (hasEnded && autoAdvanceLockRef.current !== currentEpisodeKey) {
+                autoAdvanceLockRef.current = currentEpisodeKey
+                onEpisodeEnded()
+              }
             }
           }
         }
@@ -276,7 +358,7 @@ const PlayerModal = ({
 
     window.addEventListener('message', handleMessage)
     return () => window.removeEventListener('message', handleMessage)
-  }, [open, tmdbId, mediaType, season, episode, autoNext, onEpisodeEnded, onPlayerEvent, persistContinueProgress])
+  }, [open, tmdbId, mediaType, season, episode, autoNext, onEpisodeEnded, onPlayerEvent, persistContinueProgress, isAuthenticated])
 
   useEffect(() => {
     if (!open) return
@@ -285,6 +367,10 @@ const PlayerModal = ({
     lastEventRef.current = null
     setLastEvent(null)
     autoAdvanceLockRef.current = null
+    lastLocalSyncAtRef.current = 0
+    lastBackendSyncAtRef.current = Date.now()
+    lastBackendSyncTimeRef.current = null
+    lastBackendSyncKeyRef.current = null
   }, [open, tmdbId, mediaType, initialSeason, initialEpisode])
 
   const src = useMemo(

@@ -8,9 +8,9 @@ import WatchProviders from '../../components/watchProviders/WatchProviders'
 import Tabs from '../../components/tabs/Tabs'
 import { useDispatch, useSelector } from 'react-redux'
 import { removeFromFavorite } from '../../redux/slices/favoritesSlice'
+import { removeWatchProgress } from '../../redux/slices/watchProgressSlice'
 import { getMovieList, getMovieListByGenre, getTopRatedMovies, getTopRatedTv, getTrending } from '../../redux/slices/movieListSlice'
 import { API_IMG } from '../../constants/api'
-import { getAllContinueEntries } from '../../constants/playerProgress'
 import Loading from '../../components/Loading/Loading'
 import { setPlayerConfig } from '../../redux/slices/playerSlice'
 import TopRankCard from '../../components/topRankCard/TopRankCard'
@@ -20,10 +20,10 @@ const Home = () => {
   const { movieList, genreMovieList, topRatedMovies, topRatedTv, trending } = useSelector((store) => store.movieList)
   const { genres } = useSelector((store) => store.genre)
   const { movies: favoriteMovies } = useSelector((store) => store.favorite)
+  const { entries: continueEntries } = useSelector((store) => store.watchProgress)
   const [selectedGenre, setSelectedGenre] = useState(null)
   const [isFetching, setIsFetching] = useState(false)
   const [topRatedTab, setTopRatedTab] = useState('movies')
-  const [continueEntries, setContinueEntries] = useState([])
 
   useEffect(() => {
     if (movieList.length === 0) dispatch(getMovieList())
@@ -53,10 +53,6 @@ const Home = () => {
     }
   }, [dispatch, selectedGenre])
 
-  useEffect(() => {
-    setContinueEntries(getAllContinueEntries())
-  }, [])
-
   // Genre ID'den isim bulma yardımcısı
   const getGenreName = (genreIds) => {
     if (!genreIds || genreIds.length === 0) return ''
@@ -69,11 +65,10 @@ const Home = () => {
   const trendingNow = useMemo(() => movieList.slice(10, 16), [movieList])
   const topRatedList = useMemo(() => topRatedTab === 'movies' ? topRatedMovies : topRatedTv, [topRatedTab, topRatedMovies, topRatedTv])
 
-  const handleRemoveContinue = (event, entryKey) => {
+  const handleRemoveContinue = (event, entry) => {
     event.preventDefault()
     event.stopPropagation()
-    localStorage.removeItem(entryKey)
-    setContinueEntries((prev) => prev.filter((item) => item.key !== entryKey))
+    dispatch(removeWatchProgress(entry))
   }
 
   const handleRemoveFavorite = (event, movie) => {
@@ -133,7 +128,7 @@ const Home = () => {
                     type='button'
                     className='continue-card__remove'
                     aria-label='Devam kaydını sil'
-                    onClick={(event) => handleRemoveContinue(event, entry.key)}
+                    onClick={(event) => handleRemoveContinue(event, entry)}
                   >
                     ×
                   </button>

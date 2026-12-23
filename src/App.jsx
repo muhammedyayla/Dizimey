@@ -16,6 +16,9 @@ import { useSelector, useDispatch } from 'react-redux'
 import PlayerModal from './components/player/PlayerModal'
 import { closePlayer, advanceToNextEpisode } from './redux/slices/playerSlice'
 import { closeSearch, closeAuth } from './redux/slices/uiSlice'
+import { checkAuthSession } from './redux/slices/authSlice'
+import { fetchWatchlist } from './redux/slices/favoritesSlice'
+import { fetchWatchProgress } from './redux/slices/watchProgressSlice'
 import SearchModal from './components/searchModal/SearchModal'
 import AuthModal from './components/authModal/AuthModal'
 import MobileFooter from './components/mobileFooter/MobileFooter'
@@ -27,7 +30,18 @@ function App() {
   const dispatch = useDispatch()
   const player = useSelector((state) => state.player)
   const { isSearchOpen, isAuthOpen } = useSelector((state) => state.ui)
+  const { isAuthenticated, token, status: authStatus } = useSelector((state) => state.auth)
 
+  useEffect(() => {
+    dispatch(checkAuthSession())
+  }, [dispatch])
+
+  useEffect(() => {
+    if (isAuthenticated && token && authStatus === 'authenticated') {
+      dispatch(fetchWatchlist())
+      dispatch(fetchWatchProgress())
+    }
+  }, [dispatch, isAuthenticated, token, authStatus])
 
   useEffect(() => {
     window.scrollTo(0, 0)

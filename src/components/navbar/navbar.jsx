@@ -1,60 +1,18 @@
-import React, { useState, useEffect } from 'react'
+import { useEffect } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { openSearch, openAuth } from '../../redux/slices/uiSlice'
+import { clearAuthSession } from '../../redux/slices/authSlice'
 
 import './navbar.css'
-import { HOME, MY_LIST } from '../../constants/path'
-import { Link, useNavigate } from 'react-router-dom'
+import { HOME } from '../../constants/path'
+import { Link } from 'react-router-dom'
 import { MdSearch } from 'react-icons/md'
 import UserMenu from '../userMenu/UserMenu'
-import axios from 'axios'
 // Modals moved to App.jsx
 
-
-
-
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3001/api'
-
 const Navbar = () => {
-  const { movies } = useSelector((store) => store.favorite)
   const dispatch = useDispatch()
-  const [user, setUser] = useState(null)
-  const [checkingAuth, setCheckingAuth] = useState(true)
-  const navigate = useNavigate()
-
-
-  // Check if user is logged in and fetch user info
-  useEffect(() => {
-    const checkAuth = async () => {
-      const token = localStorage.getItem('token')
-      const storedUser = localStorage.getItem('user')
-
-      if (token && storedUser) {
-        try {
-          const res = await axios.get(`${API_BASE_URL}/auth/me`, {
-            headers: { Authorization: `Bearer ${token}` }
-          })
-          if (res.data.success) {
-            setUser(res.data.user)
-            localStorage.setItem('user', JSON.stringify(res.data.user))
-          } else {
-            localStorage.removeItem('token')
-            localStorage.removeItem('user')
-            setUser(null)
-          }
-        } catch (error) {
-          console.error('Auth check error:', error)
-          localStorage.removeItem('token')
-          localStorage.removeItem('user')
-          setUser(null)
-        }
-      }
-
-      setCheckingAuth(false)
-    }
-
-    checkAuth()
-  }, [])
+  const { user } = useSelector((store) => store.auth)
 
   // Toggle a class on the navbar when user scrolls, to add a subtle background
   useEffect(() => {
@@ -75,9 +33,7 @@ const Navbar = () => {
   }, [])
 
   const handleLogout = () => {
-    localStorage.removeItem('token')
-    localStorage.removeItem('user')
-    setUser(null)
+    dispatch(clearAuthSession())
   }
 
   return (

@@ -1,12 +1,15 @@
-import React, { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef } from 'react'
+import { useDispatch } from 'react-redux'
 import { useNavigate } from 'react-router-dom'
 import { HOME } from '../../constants/path'
+import { clearAuthSession } from '../../redux/slices/authSlice'
 import './UserMenu.css'
 import { MdAccountCircle, MdEdit, MdLogout, MdSettings } from 'react-icons/md'
 
 const UserMenu = ({ user, onLogout }) => {
   const [isOpen, setIsOpen] = useState(false)
   const menuRef = useRef(null)
+  const dispatch = useDispatch()
   const navigate = useNavigate()
 
   useEffect(() => {
@@ -27,11 +30,10 @@ const UserMenu = ({ user, onLogout }) => {
 
   const handleLogout = () => {
     setIsOpen(false)
-    localStorage.removeItem('user')
-    localStorage.removeItem('token')
-    sessionStorage.clear()
     if (onLogout) {
       onLogout()
+    } else {
+      dispatch(clearAuthSession())
     }
     navigate(HOME, { replace: true })
   }
