@@ -3,7 +3,7 @@ import './MovieDetail.css'
 import { useParams } from 'react-router-dom'
 import { useDispatch, useSelector } from 'react-redux'
 import { getMovieById } from '../../redux/slices/movieDetailSlice'
-import { API_IMG } from '../../constants/api'
+import { buildTmdbImageUrl, TMDB_IMG_SIZES } from '../../constants/api'
 import { addToFavorite, removeFromFavorite } from '../../redux/slices/favoritesSlice'
 import { MdPlayArrow, MdAdd, MdCheck } from 'react-icons/md'
 import RecommendCard from '../../components/recommendCard/RecommendCard'
@@ -12,7 +12,7 @@ import { setPlayerConfig } from '../../redux/slices/playerSlice'
 const MovieDetail = () => {
   const { id } = useParams()
   const dispatch = useDispatch()
-  const { movieDetail } = useSelector((store) => store.movieDetail)
+  const { movieDetail, status: detailStatus, error: detailError } = useSelector((store) => store.movieDetail)
   const { movies } = useSelector((store) => store.favorite)
   const [isFavorite, setIsFavorite] = useState(false)
   const [trailerKey, setTrailerKey] = useState(null)
@@ -103,6 +103,20 @@ const MovieDetail = () => {
   const rating = movieDetail?.vote_average ? movieDetail.vote_average.toFixed(1) : null
 
   const heroImage = movieDetail?.backdrop_path || movieDetail?.poster_path
+  const heroBackgroundUrl = buildTmdbImageUrl(heroImage, TMDB_IMG_SIZES.backdrop)
+  const heroLogoUrl = buildTmdbImageUrl(logoPath, TMDB_IMG_SIZES.logo)
+
+  if (detailStatus === 'failed' && !movieDetail?.id) {
+    return (
+      <div className='detail-page' style={{ padding: '140px 24px 80px', textAlign: 'center', color: '#fff' }}>
+        <h2 style={{ marginBottom: '12px' }}>Film bilgileri yüklenemedi</h2>
+        <p style={{ marginBottom: '20px', opacity: 0.8 }}>{detailError || 'Lütfen bağlantınızı kontrol edip tekrar deneyin.'}</p>
+        <button type='button' className='button button--primary' onClick={() => dispatch(getMovieById(id))}>
+          Tekrar Dene
+        </button>
+      </div>
+    )
+  }
 
   return (
     <div className='detail-page'>
@@ -120,14 +134,14 @@ const MovieDetail = () => {
         ) : (
           <div
             className='detail-hero__background'
-            style={{ backgroundImage: heroImage ? `url(${API_IMG}/${heroImage})` : undefined }}
+            style={{ backgroundImage: heroBackgroundUrl ? `url(${heroBackgroundUrl})` : undefined }}
           />
         )}
         <div className='detail-hero__overlay' />
         <div className='detail-hero__content'>
           <p className='eyebrow'>Film Detayı</p>
-          {logoPath ? (
-            <img src={`${API_IMG}/${logoPath}`} alt={displayTitle} className='detail-hero__logo' />
+          {heroLogoUrl ? (
+            <img src={heroLogoUrl} alt={displayTitle} className='detail-hero__logo' />
           ) : (
             <h1>{displayTitle}</h1>
           )}
@@ -165,12 +179,6 @@ const MovieDetail = () => {
       </section>
 
       <section className='detail-content'>
-        <div className='tabs'>
-          <button className='tabs__item is-active'>Genel Bakış</button>
-          <button className='tabs__item'>Oyuncular</button>
-          <button className='tabs__item'>Benzer İçerikler</button>
-        </div>
-
         <div className='detail-body'>
           <div className='detail-body__main'>
             <h3>Konu Özeti</h3>
@@ -180,20 +188,21 @@ const MovieDetail = () => {
               <h3>Oyuncu Kadrosu</h3>
               <div className='cast-grid'>
                 {cast.length ? (
-                  cast.map((person) => (
-                    <div key={person.cast_id || person.id} className='cast-card'>
-                      <div
-                        className='cast-card__avatar'
-                        style={{
-                          backgroundImage: person.profile_path
-                            ? `url(${API_IMG}/${person.profile_path})`
-                            : undefined,
-                        }}
-                      />
-                      <p className='cast-card__name'>{person.name}</p>
-                      <p className='cast-card__role'>{person.character}</p>
-                    </div>
-                  ))
+                  cast.map((person) => {
+                    const avatarUrl = buildTmdbImageUrl(person.profile_path, TMDB_IMG_SIZES.avatar)
+                    return (
+                      <div key={person.cast_id || person.id} className='cast-card'>
+                        <div
+                          className='cast-card__avatar'
+                          style={{
+                            backgroundImage: avatarUrl ? `url(${avatarUrl})` : undefined,
+                          }}
+                        />
+                        <p className='cast-card__name'>{person.name}</p>
+                        <p className='cast-card__role'>{person.character}</p>
+                      </div>
+                    )
+                  })
                 ) : (
                   <p className='detail-body__text'>Oyuncu bilgisi bulunamadı.</p>
                 )}

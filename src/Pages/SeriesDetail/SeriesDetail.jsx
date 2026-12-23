@@ -3,7 +3,7 @@ import './SeriesDetail.css'
 import { useParams } from 'react-router-dom'
 import { useDispatch, useSelector } from 'react-redux'
 import { getTvById } from '../../redux/slices/tvDetailSlice'
-import { API_IMG, API_TV_FIND_URL, API_KEY } from '../../constants/api'
+import { buildTmdbImageUrl, TMDB_IMG_SIZES, API_TV_FIND_URL, API_KEY } from '../../constants/api'
 import { addToFavorite, removeFromFavorite } from '../../redux/slices/favoritesSlice'
 import { MdPlayArrow, MdAdd, MdCheck, MdSearch } from 'react-icons/md'
 import RecommendCard from '../../components/recommendCard/RecommendCard'
@@ -14,7 +14,7 @@ import axios from 'axios'
 const SeriesDetail = () => {
   const { id } = useParams()
   const dispatch = useDispatch()
-  const { tvDetail } = useSelector((store) => store.tvDetail)
+  const { tvDetail, status: detailStatus, error: detailError } = useSelector((store) => store.tvDetail)
   const { movies } = useSelector((store) => store.favorite)
   const { entries: watchProgressEntries } = useSelector((store) => store.watchProgress)
   const player = useSelector((store) => store.player)
@@ -206,6 +206,20 @@ const SeriesDetail = () => {
   const similar = tvDetail?.similar?.results?.slice(0, 14) || []
 
   const heroImage = tvDetail?.backdrop_path || tvDetail?.poster_path
+  const heroBackgroundUrl = buildTmdbImageUrl(heroImage, TMDB_IMG_SIZES.backdrop)
+  const heroLogoUrl = buildTmdbImageUrl(logoPath, TMDB_IMG_SIZES.logo)
+
+  if (detailStatus === 'failed' && !tvDetail?.id) {
+    return (
+      <div className='series-detail-page' style={{ padding: '140px 24px 80px', textAlign: 'center', color: '#fff' }}>
+        <h2 style={{ marginBottom: '12px' }}>Dizi bilgileri yüklenemedi</h2>
+        <p style={{ marginBottom: '20px', opacity: 0.8 }}>{detailError || 'Lütfen bağlantınızı kontrol edip tekrar deneyin.'}</p>
+        <button type='button' className='button button--primary' onClick={() => dispatch(getTvById(id))}>
+          Tekrar Dene
+        </button>
+      </div>
+    )
+  }
 
   return (
     <div className='series-detail-page'>
@@ -223,14 +237,14 @@ const SeriesDetail = () => {
         ) : (
           <div
             className='series-detail-hero__background'
-            style={{ backgroundImage: heroImage ? `url(${API_IMG}/${heroImage})` : undefined }}
+            style={{ backgroundImage: heroBackgroundUrl ? `url(${heroBackgroundUrl})` : undefined }}
           />
         )}
         <div className='series-detail-hero__overlay' />
         <div className='series-detail-hero__content'>
           <p className='eyebrow'>Dizi Detayı</p>
-          {logoPath ? (
-            <img src={`${API_IMG}/${logoPath}`} alt={displayTitle} className='series-detail-hero__logo' />
+          {heroLogoUrl ? (
+            <img src={heroLogoUrl} alt={displayTitle} className='series-detail-hero__logo' />
           ) : (
             <h1>{displayTitle}</h1>
           )}
@@ -304,7 +318,7 @@ const SeriesDetail = () => {
               <div key={`s${episode.season_number}e${episode.episode_number}`} className='episode-card'>
                 <div className='episode-card__thumbnail'>
                   <img
-                    src={episode.still_path ? `${API_IMG}/${episode.still_path}` : `${API_IMG}/${tvDetail?.poster_path}`}
+                    src={buildTmdbImageUrl(episode.still_path || tvDetail?.poster_path, TMDB_IMG_SIZES.still)}
                     alt={`${episode.name} thumbnail`}
                   />
                   <div className='episode-card__play-overlay'>
@@ -337,22 +351,23 @@ const SeriesDetail = () => {
           </h2>
           <div className='cast-grid'>
             {cast.length ? (
-              cast.map((person) => (
-                <div key={person.cast_id || person.id} className='cast-card-horizontal'>
-                  <div
-                    className='cast-card-horizontal__avatar'
-                    style={{
-                      backgroundImage: person.profile_path
-                        ? `url(${API_IMG}/${person.profile_path})`
-                        : undefined,
-                    }}
-                  />
-                  <div className='cast-card-horizontal__info'>
-                    <p className='cast-card-horizontal__name'>{person.name}</p>
-                    <p className='cast-card-horizontal__role'>{person.character}</p>
+              cast.map((person) => {
+                const avatarUrl = buildTmdbImageUrl(person.profile_path, TMDB_IMG_SIZES.avatar)
+                return (
+                  <div key={person.cast_id || person.id} className='cast-card-horizontal'>
+                    <div
+                      className='cast-card-horizontal__avatar'
+                      style={{
+                        backgroundImage: avatarUrl ? `url(${avatarUrl})` : undefined,
+                      }}
+                    />
+                    <div className='cast-card-horizontal__info'>
+                      <p className='cast-card-horizontal__name'>{person.name}</p>
+                      <p className='cast-card-horizontal__role'>{person.character}</p>
+                    </div>
                   </div>
-                </div>
-              ))
+                )
+              })
             ) : (
               <p className='empty-state'>Oyuncu bilgisi bulunamadı.</p>
             )}
@@ -452,7 +467,7 @@ const SeriesDetail = () => {
                       >
                         <div className='episode-picker__thumb'>
                           <img
-                            src={episode.still_path ? `${API_IMG}/${episode.still_path}` : `${API_IMG}/${tvDetail?.poster_path}`}
+                            src={buildTmdbImageUrl(episode.still_path || tvDetail?.poster_path, TMDB_IMG_SIZES.still)}
                             alt={`${episode.name} thumbnail`}
                           />
                           {showWatching && <span className='episode-picker__watching'>WATCHING</span>}

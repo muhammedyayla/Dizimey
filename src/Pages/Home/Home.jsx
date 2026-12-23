@@ -10,14 +10,14 @@ import { useDispatch, useSelector } from 'react-redux'
 import { removeFromFavorite } from '../../redux/slices/favoritesSlice'
 import { removeWatchProgress } from '../../redux/slices/watchProgressSlice'
 import { getMovieList, getMovieListByGenre, getTopRatedMovies, getTopRatedTv, getTrending } from '../../redux/slices/movieListSlice'
-import { API_IMG } from '../../constants/api'
+import { buildTmdbImageUrl, TMDB_IMG_SIZES } from '../../constants/api'
 import Loading from '../../components/Loading/Loading'
 import { setPlayerConfig } from '../../redux/slices/playerSlice'
 import TopRankCard from '../../components/topRankCard/TopRankCard'
 
 const Home = () => {
   const dispatch = useDispatch()
-  const { movieList, genreMovieList, topRatedMovies, topRatedTv, trending } = useSelector((store) => store.movieList)
+  const { movieList, genreMovieList, topRatedMovies, topRatedTv, trending, error: movieListError } = useSelector((store) => store.movieList)
   const { genres } = useSelector((store) => store.genre)
   const { movies: favoriteMovies } = useSelector((store) => store.favorite)
   const { entries: continueEntries } = useSelector((store) => store.watchProgress)
@@ -101,13 +101,43 @@ const Home = () => {
 
   return (
     <div className='home'>
+      {movieListError && movieList.length === 0 && trending.length === 0 && (
+        <div
+          role='alert'
+          style={{
+            margin: '96px auto 16px',
+            maxWidth: '640px',
+            padding: '16px 20px',
+            borderRadius: '12px',
+            background: 'rgba(234, 42, 51, 0.12)',
+            border: '1px solid rgba(234, 42, 51, 0.35)',
+            color: '#fff',
+            textAlign: 'center',
+          }}
+        >
+          <p style={{ marginBottom: '12px' }}>İçerikler yüklenirken bir hata oluştu: {movieListError}</p>
+          <button
+            type='button'
+            className='button button--primary'
+            onClick={() => {
+              dispatch(getMovieList())
+              dispatch(getTopRatedMovies())
+              dispatch(getTopRatedTv())
+              dispatch(getTrending())
+            }}
+          >
+            Tekrar Dene
+          </button>
+        </div>
+      )}
+
       <HeroSwiper movies={featuredMovies} genres={genres} onPlay={handlePlay} />
 
       {continueEntries.length > 0 && (
         <SwiperSection title="Continue Watching" slidesPerView="auto" spaceBetween={20}>
           {continueEntries.map((entry) => {
             const progress = Math.min(100, Math.max(0, ((entry.time || 0) / (entry.duration || 1)) * 100))
-            const posterUrl = entry.poster_path ? `${API_IMG}/${entry.poster_path}` : ''
+            const posterUrl = buildTmdbImageUrl(entry.poster_path, TMDB_IMG_SIZES.card)
 
             return (
               <div
@@ -147,7 +177,7 @@ const Home = () => {
       {favoriteMovies && favoriteMovies.length > 0 && (
         <SwiperSection title="Watchlist" slidesPerView="auto" spaceBetween={20}>
           {favoriteMovies.map((movie) => {
-            const posterUrl = movie.poster_path ? `${API_IMG}/${movie.poster_path}` : ''
+            const posterUrl = buildTmdbImageUrl(movie.poster_path, TMDB_IMG_SIZES.card)
 
             return (
               <div

@@ -1,14 +1,12 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Swiper, SwiperSlide } from 'swiper/react'
 import { Navigation } from 'swiper/modules'
 import { MdChevronLeft, MdChevronRight } from 'react-icons/md'
-import { Link } from 'react-router-dom'
 import {
   API_WATCH_PROVIDERS_URL,
   API_DISCOVER_MOVIE_URL,
   API_DISCOVER_TV_URL,
   API_KEY,
-  API_IMG,
 } from '../../constants/api'
 import axios from 'axios'
 import 'swiper/css'

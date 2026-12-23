@@ -1,16 +1,14 @@
 # Active Context — Dizimey
 
 **Son Güncelleme:** 2026-12-24
-**Aktif Faz:** P1.2 (Backend Watchlist & Watch-Progress Senkronizasyonu + Neon DB Migration/Index & Serverless Pool) tamamlandı; Neon SQL Editor'de `server/schema.sql` manuel çalıştırılacak ve P2 (Temizlik, Görsel Performans, Ölü Kod) için kullanıcı onayı bekleniyor.
+**Aktif Faz:** Tüm denetim paketleri (**P0 + P1.1 + P1.2 + P2**) tamamlandı ve lokal git commit'leri oluşturuldu. Canlıya alım (Neon SQL uygulaması + Vercel/GitHub Pages push & doğrulama) için hazır.
 
-## Son Tamamlananlar (P1.2 Paketi)
-- **Neon DB Şema & Serverless Pool:** `server/schema.sql` idempotent migration dosyası oluşturuldu (`users`, `watchlist`, `watch_progress`, `ON CONFLICT` için unique index'ler, `user_id`/`session_id`/`username`/`email` index'leri ve canlı veriyi koruyan deduplikasyon/backfill). `server/index.js` içindeki `pg.Pool` Vercel serverless + Neon için optimize edildi (`max: 3` Vercel / `5` lokal, `idleTimeoutMillis: 10000/20000`, `allowExitOnIdle`, `pool.on('error')` ve güvenli TLS doğrulamalı SSL ayarı).
-- **Backend IDOR & Doğrulama:** `verifyToken` JWT'deki `id` + `sessionId` alanlarını zorunlu kılar; `enforceOwnUserScope` middleware'i `/api/watchlist*` ve `/api/watch-progress*` uçlarında body/query ile gelen yabancı `user_id`/`session_id` girişimlerini `403` ile engeller; `tmdb_id`, `media_type`, `season_number`, `episode_number` ve sayısal ilerleme alanları doğrulandı (`POST /api/watchlist` idempotent hale getirildi).
-- **Frontend Auth, Watchlist & Watch-Progress Senkronizasyonu:** `src/services/backendApi.jsx`, `authSlice.jsx` ve `watchProgressSlice.jsx` eklendi; `favoritesSlice.jsx` misafir (`localStorage`) + giriş yapmış kullanıcı (optimistik Redux + backend API) çift moduna geçirildi. Girişte/açılışta backend'den çekim yapılır, çıkışta oturum belleği temizlenip misafir verisi izole kalır.
-- **Kota Korumalı Oynatıcı İlerleme Senkronizasyonu:** `PlayerModal.jsx` Vidking `PLAYER_EVENT` olaylarını backend `/api/watch-progress` ucuna en az **20 sn throttle** ile ve yalnızca `pause`, `ended`, tam ekrandan çıkış ve oynatıcı kapanışında (aynı saniye tekrarını engelleyerek) gönderir; `resumeTime` snapshot'ı sayesinde ilerleme güncellemesi iframe'i yeniden yüklemez.
+## Son Tamamlananlar (P2 Paketi)
+- **TMDB Görsel Optimizasyonu & URL Temizliği:** `src/constants/api.jsx` içine çift slash (`//`) engelleyen `buildTmdbImageUrl(path, size)` ve `TMDB_IMG_SIZES` (`card: w342`, `poster/still/logo: w500`, `avatar: w185`, `backdrop: w1280`) eklendi; `TopRankCard`, `HeroSwiper`, `Home`, `MovieDetail`, `SeriesDetail` üzerindeki `${API_IMG}/` çift slash ve `/original` kullanımları temizlendi (`movieCard`, `ProviderContentCard`, `RecommendCard`, `WatchProviders` içindeki kullanılmayan `API_IMG` import'ları kaldırıldı).
+- **Ölü UI, Kırık Rota & `postMessage` Güvenliği:** `CardTrailerOverlay.jsx` içindeki `postMessage(..., '*')` hedefi `'https://www.youtube.com'` ile sınırlandı; `MobileDrawer.jsx` içindeki kırık `/history` linki çalışan `HOME` ("Ana Sayfa") rotasıyla değiştirildi; `MovieDetail.jsx` içindeki işlevsiz 3 sekme butonu ve `UserMenu.jsx` içindeki no-op Profil/Ayarlar öğeleri temizlendi (`UserMenu` içine çalışan `Listem` geçişi eklendi).
+- **Kullanılmayan Dosya & Paket Temizliği:** Sıfır referansı doğrulanan `src/components/movieList/` (`movieList.jsx`, `movieList.css`), `server/test-connection.js` ve kök `package.json` içindeki 6 kullanılmayan paket (`@mui/material`, `@emotion/react`, `@emotion/styled`, `react-loading`, `mssql`, `ngrok` — toplam 135 paket) kaldırıldı.
+- **Sunucu Rate-Limit, Hata Middleware & Redux Error State:** `server/index.js` içine `/api/auth/login` ve `/api/auth/signup` için hafif, serverless uyumlu (bellek sınırlı, timersız) rate-limiter (`15 dk / 20 istek`, `429`), temel güvenlik başlıkları, `/api/*` JSON `404` ve malformed JSON/payload hata yakalayıcı eklendi. `genreSlice`, `movieListSlice`, `movieDetailSlice` ve `tvDetailSlice` için `pending`/`rejected` hata durumları tamamlandı; `Home`, `MovieDetail` ve `SeriesDetail` sayfalarına "Tekrar Dene" destekli hata gösterimleri eklendi.
 
-## Sıradaki Önerilen Görev (P2 — Onay Bekliyor)
-- **Temizlik, Görsel Performans & Sunucu Sertleştirme:**
-  - Çift slash (`${API_IMG}/${path}`) ve `original` yerine boyutlu TMDB görselleri (`w500`/`w780`/`w1280`).
-  - Ölü `/history` rotası, no-op `UserMenu`/`MovieDetail` butonları, konsol logları ve kullanılmayan paket/dosyaların temizlenmesi.
-  - Sunucuda rate-limiting ve `helmet` güvenlik başlıkları.
+## Sıradaki Adım (Canlıya Alım)
+- Neon SQL Editor'de `server/schema.sql` dosyasının çalıştırılması.
+- Lokal commit'lerin (`P0` + `P1.1` + `P1.2` + `P2`) kullanıcı onayıyla push edilip Vercel + GitHub Pages ortam değişkenlerinin doğrulanması.

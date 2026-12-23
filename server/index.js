@@ -12,6 +12,17 @@ dotenv.config()
 const app = express()
 const PORT = process.env.PORT || 3001
 
+app.disable('x-powered-by')
+app.set('trust proxy', 1)
+
+// Lightweight security headers (zero extra dependencies)
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff')
+  res.setHeader('X-Frame-Options', 'DENY')
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
+  next()
+})
+
 const isProduction = process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL)
 
 // JWT Secret - Fail fast in production if missing
@@ -61,7 +72,80 @@ const corsOptions = {
   optionsSuccessStatus: 200
 }
 app.use(cors(corsOptions))
-app.use(express.json())
+app.use(express.json({ limit: '100kb' }))
+
+// Lightweight, serverless-compatible in-memory rate limiter for auth endpoints
+// (No background timers; bounded Map size to avoid memory growth in warm containers)
+const createAuthRateLimiter = ({
+  windowMs = 15 * 60 * 1000,
+  maxAttempts = 20,
+  maxEntries = 1000
+} = {}) => {
+  const attempts = new Map()
+
+  const pruneExpired = (now) => {
+    for (const [key, entry] of attempts.entries()) {
+      if (now >= entry.resetAt) {
+        attempts.delete(key)
+      }
+    }
+    if (attempts.size > maxEntries) {
+      const overflow = attempts.size - maxEntries
+      let removed = 0
+      for (const key of attempts.keys()) {
+        attempts.delete(key)
+        removed += 1
+        if (removed >= overflow) break
+      }
+    }
+  }
+
+  return (req, res, next) => {
+    const now = Date.now()
+    if (attempts.size > maxEntries) {
+      pruneExpired(now)
+    }
+
+    const forwarded = req.headers['x-forwarded-for']
+    const clientIp = (
+      (typeof forwarded === 'string' ? forwarded.split(',')[0] : '') ||
+      req.ip ||
+      req.socket?.remoteAddress ||
+      'unknown'
+    ).trim()
+
+    const key = `${req.path}:${clientIp}`
+    const existing = attempts.get(key)
+
+    if (!existing || now >= existing.resetAt) {
+      attempts.set(key, { count: 1, resetAt: now + windowMs })
+      res.setHeader('X-RateLimit-Limit', String(maxAttempts))
+      res.setHeader('X-RateLimit-Remaining', String(Math.max(0, maxAttempts - 1)))
+      return next()
+    }
+
+    existing.count += 1
+    const remaining = Math.max(0, maxAttempts - existing.count)
+    res.setHeader('X-RateLimit-Limit', String(maxAttempts))
+    res.setHeader('X-RateLimit-Remaining', String(remaining))
+
+    if (existing.count > maxAttempts) {
+      const retryAfterSec = Math.max(1, Math.ceil((existing.resetAt - now) / 1000))
+      res.setHeader('Retry-After', String(retryAfterSec))
+      return res.status(429).json({
+        success: false,
+        message: 'Çok fazla deneme yapıldı. Lütfen biraz bekleyip tekrar deneyin.'
+      })
+    }
+
+    return next()
+  }
+}
+
+const authRateLimiter = createAuthRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  maxAttempts: 20
+})
 
 // PostgreSQL connection pool (optimized for Vercel serverless + Neon)
 const { Pool } = pg
@@ -239,7 +323,7 @@ app.get('/api/health', async (req, res) => {
 })
 
 // Auth Routes
-app.post('/api/auth/signup', async (req, res) => {
+app.post('/api/auth/signup', authRateLimiter, async (req, res) => {
   try {
     const { username, email, password } = req.body
 
@@ -295,7 +379,7 @@ app.post('/api/auth/signup', async (req, res) => {
   }
 })
 
-app.post('/api/auth/login', async (req, res) => {
+app.post('/api/auth/login', authRateLimiter, async (req, res) => {
   try {
     const { username, password } = req.body
 
@@ -641,14 +725,29 @@ app.delete('/api/watch-progress/:tmdbId/:mediaType', verifyToken, enforceOwnUser
   }
 })
 
-// CORS & unexpected error handler
+// Unknown API routes -> consistent JSON 404
+app.use('/api', (req, res) => {
+  res.status(404).json({ success: false, message: 'İstenen API uç noktası bulunamadı' })
+})
+
+// Global Express error handler (CORS, malformed JSON, unexpected errors)
 // eslint-disable-next-line no-unused-vars
 app.use((err, req, res, next) => {
   if (err?.message === 'Not allowed by CORS') {
     return res.status(403).json({ success: false, message: 'CORS politikası tarafından engellendi' })
   }
+  if (err?.type === 'entity.parse.failed' || (err instanceof SyntaxError && err.status === 400)) {
+    return res.status(400).json({ success: false, message: 'Geçersiz JSON istek gövdesi' })
+  }
+  if (err?.type === 'entity.too.large') {
+    return res.status(413).json({ success: false, message: 'İstek boyutu sınırı aşıldı' })
+  }
   console.error('Unhandled server error:', err)
-  return res.status(500).json({ success: false, message: 'Sunucu hatası' })
+  const statusCode = Number.isInteger(err?.status) && err.status >= 400 && err.status < 600 ? err.status : 500
+  return res.status(statusCode).json({
+    success: false,
+    message: statusCode >= 500 ? 'Sunucu hatası' : (err?.message || 'İstek işlenemedi')
+  })
 })
 
 // Vercel serverless function compatibility

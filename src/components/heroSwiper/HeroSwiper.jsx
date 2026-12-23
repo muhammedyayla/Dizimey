@@ -3,7 +3,7 @@ import { Swiper, SwiperSlide } from 'swiper/react'
 import { Autoplay, Navigation, EffectFade } from 'swiper/modules'
 import { MdChevronLeft, MdChevronRight, MdInfoOutline, MdPlayArrow } from 'react-icons/md'
 import { useNavigate } from 'react-router-dom'
-import { API_IMG, API_MOVIE_IMAGES_URL, API_TV_IMAGES_URL, API_KEY } from '../../constants/api'
+import { buildTmdbImageUrl, TMDB_IMG_SIZES, API_MOVIE_IMAGES_URL, API_TV_IMAGES_URL, API_KEY } from '../../constants/api'
 import axios from 'axios'
 import 'swiper/css'
 import 'swiper/css/navigation'
@@ -97,7 +97,7 @@ const HeroSwiper = ({ movies, genres, onPlay }) => {
   const renderBackdrop = (movie) => {
     if (!movie) return ''
     const path = movie.backdrop_path || movie.poster_path
-    return path ? `${API_IMG}/${path}` : ''
+    return buildTmdbImageUrl(path, TMDB_IMG_SIZES.backdrop)
   }
 
   return (
@@ -154,7 +154,11 @@ const HeroSwiper = ({ movies, genres, onPlay }) => {
               <div className='hero-swiper__inner'>
                 <div className='hero-swiper__content'>
                   {logos[movie.id] ? (
-                    <img src={`${API_IMG}/${logos[movie.id]}`} alt={getEnglishTitle(movie)} className='hero-swiper__logo' />
+                    <img
+                      src={buildTmdbImageUrl(logos[movie.id], TMDB_IMG_SIZES.logo)}
+                      alt={getEnglishTitle(movie)}
+                      className='hero-swiper__logo'
+                    />
                   ) : (
                     <h1>{getEnglishTitle(movie) || 'Dizimey Originals'}</h1>
                   )}
@@ -186,7 +190,7 @@ const HeroSwiper = ({ movies, genres, onPlay }) => {
                 {movie?.poster_path && (
                   <div className='hero-swiper__poster-wrap'>
                     <img
-                      src={`${API_IMG}/${movie.poster_path}`}
+                      src={buildTmdbImageUrl(movie.poster_path, TMDB_IMG_SIZES.poster)}
                       alt={getEnglishTitle(movie)}
                       className='hero-swiper__poster'
                     />

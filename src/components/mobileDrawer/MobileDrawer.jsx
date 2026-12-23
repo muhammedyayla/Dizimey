@@ -1,9 +1,8 @@
-import React from 'react'
 import { Link } from 'react-router-dom'
-import { MdClose, MdHistory, MdFavorite, MdCelebration } from 'react-icons/md'
+import { MdClose, MdHome, MdFavorite, MdCelebration } from 'react-icons/md'
 import { useDispatch, useSelector } from 'react-redux'
 import { closeMenu } from '../../redux/slices/uiSlice'
-import { MY_LIST } from '../../constants/path'
+import { HOME, MY_LIST } from '../../constants/path'
 import './MobileDrawer.css'
 
 const MobileDrawer = () => {
@@ -30,12 +29,12 @@ const MobileDrawer = () => {
           <h3>PERSONAL</h3>
           <div className="mobile-drawer__list">
             <Link 
-              to="/history" 
+              to={HOME} 
               className="mobile-drawer__item" 
               onClick={() => dispatch(closeMenu())}
             >
-              <MdHistory />
-              <span>History</span>
+              <MdHome />
+              <span>Ana Sayfa</span>
             </Link>
             
             <Link 

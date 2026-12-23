@@ -1,6 +1,5 @@
-import React, { useState, useEffect } from 'react'
+import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
-import { API_IMG } from '../../constants/api'
 import useTrailerHover from '../../hooks/useTrailerHover'
 import CardTrailerOverlay from '../common/CardTrailerOverlay'
 import { FaStar } from 'react-icons/fa6'

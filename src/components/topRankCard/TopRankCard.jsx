@@ -1,6 +1,6 @@
-import React, { useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { API_IMG } from '../../constants/api'
+import { buildTmdbImageUrl, TMDB_IMG_SIZES } from '../../constants/api'
 import { FaStar } from 'react-icons/fa6'
 import './TopRankCard.css'
 
@@ -13,6 +13,8 @@ const TopRankCard = ({ movie, index, genre }) => {
 
   const [isHovered, setIsHovered] = useState(false)
 
+  const posterUrl = buildTmdbImageUrl(poster_path, TMDB_IMG_SIZES.card)
+
   return (
     <Link
       to={itemPath}
@@ -24,7 +26,7 @@ const TopRankCard = ({ movie, index, genre }) => {
       <div className='top-rank-card__poster-wrapper'>
         <div
           className='top-rank-card__poster'
-          style={{ backgroundImage: `url(${API_IMG}/${poster_path})` }}
+          style={{ backgroundImage: posterUrl ? `url(${posterUrl})` : undefined }}
         >
 
 

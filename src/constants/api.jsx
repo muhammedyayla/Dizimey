@@ -14,5 +14,25 @@ export const API_WATCH_PROVIDERS_URL = `https://api.themoviedb.org/3/watch/provi
 export const API_DISCOVER_MOVIE_URL = `https://api.themoviedb.org/3/discover/movie`
 export const API_DISCOVER_TV_URL = `https://api.themoviedb.org/3/discover/tv`
 export const API_KEY = import.meta.env.VITE_API_KEY
-export const API_IMG = `https://image.tmdb.org/t/p/original`
-export const API_PROVIDER_IMG = `https://image.tmdb.org/t/p/original`
+
+export const API_IMG_BASE = `https://image.tmdb.org/t/p`
+export const API_IMG = `${API_IMG_BASE}/w780`
+export const API_PROVIDER_IMG = `${API_IMG_BASE}/w185`
+
+export const TMDB_IMG_SIZES = {
+  card: 'w342',
+  poster: 'w500',
+  still: 'w500',
+  avatar: 'w185',
+  logo: 'w500',
+  backdrop: 'w1280',
+}
+
+export const buildTmdbImageUrl = (path, size = TMDB_IMG_SIZES.poster) => {
+  if (!path || typeof path !== 'string') return ''
+  const trimmed = path.trim()
+  if (!trimmed) return ''
+  if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) return trimmed
+  const normalizedPath = trimmed.startsWith('/') ? trimmed : `/${trimmed}`
+  return `${API_IMG_BASE}/${size}${normalizedPath}`
+}

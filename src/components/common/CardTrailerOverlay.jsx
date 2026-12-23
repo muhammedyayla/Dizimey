@@ -1,6 +1,8 @@
-import React, { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import { MdVolumeOff, MdVolumeUp } from 'react-icons/md'
 import './CardTrailerOverlay.css'
+
+const YOUTUBE_ORIGIN = 'https://www.youtube.com'
 
 const CardTrailerOverlay = ({ show, trailerUrl, title }) => {
   const [isMuted, setIsMuted] = useState(true)
@@ -21,10 +23,10 @@ const CardTrailerOverlay = ({ show, trailerUrl, title }) => {
       
       iframeRef.current.contentWindow.postMessage(
         JSON.stringify({ event: 'command', func: command, args: '' }),
-        '*'
+        YOUTUBE_ORIGIN
       )
       setIsMuted(newMuted)
-    } catch (error) {
+    } catch {
       // Sessizce geç
     }
   }

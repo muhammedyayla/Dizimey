@@ -1,10 +1,10 @@
 import { useState, useEffect, useRef } from 'react'
 import { useDispatch } from 'react-redux'
 import { useNavigate } from 'react-router-dom'
-import { HOME } from '../../constants/path'
+import { HOME, MY_LIST } from '../../constants/path'
 import { clearAuthSession } from '../../redux/slices/authSlice'
 import './UserMenu.css'
-import { MdAccountCircle, MdEdit, MdLogout, MdSettings } from 'react-icons/md'
+import { MdBookmarkBorder, MdLogout } from 'react-icons/md'
 
 const UserMenu = ({ user, onLogout }) => {
   const [isOpen, setIsOpen] = useState(false)
@@ -75,19 +75,15 @@ const UserMenu = ({ user, onLogout }) => {
 
           <div className='user-menu__divider' />
 
-          <button className='user-menu__item' onClick={() => setIsOpen(false)}>
-            <MdAccountCircle />
-            <span>Profil</span>
-          </button>
-
-          <button className='user-menu__item' onClick={() => setIsOpen(false)}>
-            <MdEdit />
-            <span>Profili Düzenle</span>
-          </button>
-
-          <button className='user-menu__item' onClick={() => setIsOpen(false)}>
-            <MdSettings />
-            <span>Ayarlar</span>
+          <button
+            className='user-menu__item'
+            onClick={() => {
+              setIsOpen(false)
+              navigate(MY_LIST)
+            }}
+          >
+            <MdBookmarkBorder />
+            <span>Listem</span>
           </button>
 
           <div className='user-menu__divider' />
