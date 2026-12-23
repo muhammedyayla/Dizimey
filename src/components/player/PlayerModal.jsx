@@ -6,11 +6,28 @@ import './playerModal.css'
 
 
 const BRAND_COLOR = 'ea2a33'
+const DEFAULT_PLAYER_BASE_URL = 'https://www.vidking.net/embed'
+
+const getAllowedPlayerOrigins = () => {
+  const playerBase = import.meta.env.VITE_PLAYER_BASE_URL || DEFAULT_PLAYER_BASE_URL
+  try {
+    const configuredOrigin = new URL(playerBase).origin
+    const origins = new Set([configuredOrigin])
+    if (configuredOrigin === 'https://www.vidking.net') {
+      origins.add('https://vidking.net')
+    } else if (configuredOrigin === 'https://vidking.net') {
+      origins.add('https://www.vidking.net')
+    }
+    return origins
+  } catch {
+    return new Set(['https://www.vidking.net', 'https://vidking.net'])
+  }
+}
 
 const buildPlayerSrc = ({ mediaType, tmdbId, season, episode, startTime }) => {
   if (!tmdbId) return ''
 
-  const playerBase = import.meta.env.VITE_PLAYER_BASE_URL || 'https://www.vidking.net/embed'
+  const playerBase = import.meta.env.VITE_PLAYER_BASE_URL || DEFAULT_PLAYER_BASE_URL
   const params = new URLSearchParams({
     color: BRAND_COLOR,
     autoPlay: 'true',
@@ -206,7 +223,10 @@ const PlayerModal = ({
   useEffect(() => {
     if (!open) return undefined
 
+    const allowedOrigins = getAllowedPlayerOrigins()
+
     const handleMessage = (event) => {
+      if (!allowedOrigins.has(event.origin)) return
       if (typeof event.data !== 'string' && typeof event.data !== 'object') return
 
       try {
@@ -281,7 +301,7 @@ const PlayerModal = ({
               allow='autoplay; fullscreen; encrypted-media; picture-in-picture'
               frameBorder='0'
               allowFullScreen
-              referrerPolicy='no-referrer-when-downgrade'
+              referrerPolicy='strict-origin-when-cross-origin'
               onError={() => setPlayerNotFound(true)}
             />
           )}

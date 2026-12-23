@@ -1,10 +1,13 @@
 import React, { useState, useEffect, useRef } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { HOME } from '../../constants/path'
 import './UserMenu.css'
 import { MdAccountCircle, MdEdit, MdLogout, MdSettings } from 'react-icons/md'
 
 const UserMenu = ({ user, onLogout }) => {
   const [isOpen, setIsOpen] = useState(false)
   const menuRef = useRef(null)
+  const navigate = useNavigate()
 
   useEffect(() => {
     const handleClickOutside = (event) => {
@@ -23,13 +26,14 @@ const UserMenu = ({ user, onLogout }) => {
   }, [isOpen])
 
   const handleLogout = () => {
+    setIsOpen(false)
     localStorage.removeItem('user')
     localStorage.removeItem('token')
     sessionStorage.clear()
     if (onLogout) {
       onLogout()
     }
-    window.location.href = '/'
+    navigate(HOME, { replace: true })
   }
 
   if (!user) return null

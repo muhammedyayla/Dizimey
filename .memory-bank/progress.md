@@ -1,0 +1,40 @@
+# Progress — Dizimey
+
+## Çalışan Özellikler
+- **Keşif & Listeleme:** `Home` sayfasında `HeroSwiper`, `TopRankCard` (Top 10), `MovieCard`, `WatchProviders` (TR bölgesi), `Genres` filtreleme, `Tabs` (En yüksek puanlı Film/Dizi).
+- **Arama:** `SearchModal` (debounce, 4 sekme, akordeon oynat/detay) ve `Search` sayfası (sayfalama).
+- **Detay Sayfaları:** `MovieDetail` ve `SeriesDetail` (fragman arka planı, TMDB logo, oyuncu kadrosu, benzer içerikler, sezon/bölüm listesi ve `episode-picker`).
+- **Oynatıcı:** Global `PlayerModal` (Vidking embed, mobil scroll kilidi, tam ekran tetikleme, `localStorage` devam kaydı).
+- **Auth (Temel):** `AuthModal` + `Navbar` -> `POST /api/auth/signup`, `POST /api/auth/login`, `GET /api/auth/me` (Neon PostgreSQL + JWT).
+- **CI/CD:** GitHub Actions (`.github/workflows/deploy.yml`) ile GitHub Pages dağıtımı ve `vercel.json` + `api/index.js` ile Vercel serverless backend.
+
+## Kısmen Tamamlanan / Bağlantısı Kopuk Alanlar
+- **Backend Watchlist & Watch Progress:** `server/index.js` içinde tüm CRUD endpoint'leri hazır ancak frontend (`favoritesSlice`, `PlayerModal`, `Home`, `MyList`) yalnızca `localStorage` kullanıyor.
+- **Google OAuth:** `984035a`'da eklenip `e5963c1`'de kaldırıldı; P0 paketiyle `src/Pages/AuthCallback/`, `OAUTH_FIX_GUIDE.md` ve `server/.env.example` kalıntıları temizlendi. Eski OAuth kullanıcıları için `users.display_name/photo` sorgusu ve `login` null-password koruması bırakıldı.
+- **Oynatıcı & Dizi UX:** `SeriesDetail.jsx`'teki `handlePlayerEvent` (`autoNext`) global `PlayerModal`'a bağlı değil; `MovieDetail.jsx`'teki 3 sekme butonu statik; `UserMenu.jsx`'teki Profil/Ayarlar öğeleri no-op; `MobileDrawer.jsx`'teki `/history` rotası tanımsız.
+- **Kullanılmayan Dosya/Paketler:** `src/components/movieList/movieList.jsx`, `server/test-connection.js` (eski MSSQL), `@mui/material`, `@emotion/*`, `react-loading`, `mssql`, `ngrok`.
+
+## Son Git Kilometre Taşları
+- `0603b5f` — Player modal üst başlığı kaldırıldı.
+- `641a4af` / `7377fcd` — Player modal mobil responsive düzenlemeleri (yatay modda bilinen sorun mevcut).
+- `49952c8` — Vidcore ikinci kaynak kaldırıldı (hizmet kapanması nedeniyle).
+- `e5963c1` — Kart hover fragman CSS güncellemesi; Google OAuth kaldırıldı.
+- `2026-12-23` — Tam kod denetimi, `AGENTS.md` ve `.memory-bank/` kurulumu tamamlandı.
+- `2026-12-23` — P0 güvenlik, auth, OAuth kalıntı temizliği, GitHub Pages logout yönlendirmesi ve `PlayerModal` Vidking origin doğrulaması tamamlandı (`npm run build` + `node --check` + fail-fast geçti; yeni lint hatası yok).
+
+## Öncelikli Backlog (Denetim Sonucu)
+- **P0 (Güvenlik & Kırık Akış — Tamamlandı):**
+  - [x] `server/index.js`: CORS exact-origin kontrolü, üretimde zorunlu `JWT_SECRET`, `req.query.token` kaldırılması, `user.password` null koruması, `!process.env.VERCEL` düzeltmesi, CORS error handler.
+  - [x] `PlayerModal.jsx`: `postMessage` için Vidking origin doğrulaması ve `referrerPolicy='strict-origin-when-cross-origin'` (oynatmayı bozmayan ayarlar).
+  - [x] `UserMenu.jsx` / `navbar.jsx`: Logout `window.location.href = '/'` yerine `HashRouter` uyumlu `navigate(HOME, { replace: true })`.
+  - [x] Google OAuth kalıntılarının temizlenmesi (`OAUTH_FIX_GUIDE.md`, `src/Pages/AuthCallback/`, `server/.env.example`).
+- **P1 (Fonksiyonel Hatalar, Performans, DB/Veri):**
+  - [ ] `favoritesSlice.jsx` / `MovieDetail.jsx` / `SeriesDetail.jsx`: `String(movie.id) !== String(action.payload.id)` düzeltmesi, `SeriesDetail` favorisine `media_type: 'tv'` eklenmesi ve `JSON.parse` `try/catch`.
+  - [ ] `Home.jsx` / `Genres.jsx` / `movieListSlice.jsx`: Tür listesi için ayrı Redux alanı (TOP 10'u ezmemesi) ve gereksiz çift/tekrarlı TMDB isteklerinin azaltılması (`append_to_response=credits,similar,videos,images`).
+  - [ ] Neon DB migration/schema SQL dosyasının repoya eklenmesi (`users`, `watchlist`, `watch_progress` + indexler) ve serverless pool ayarı (`max` düşürülmesi / SSL doğrulaması).
+  - [ ] Frontend watchlist & watch-progress verilerinin `/api/watchlist` ve `/api/watch-progress` ile senkronize edilmesi (veya Google OAuth kararının netleştirilmesi).
+  - [ ] `MovieDetail.jsx` / `SeriesDetail.jsx`: `id` değişince `trailerKey`/`logoPath` sıfırlanması; `useTrailerHover.jsx` unmount timer ve yarış durumu (race condition) düzeltmesi.
+- **P2 (Temizlik, Görsel Performans, Ölü Kod):**
+  - [ ] Çift slash (`${API_IMG}/${path}`) ve `original` yerine boyutlu TMDB görselleri (`w500`/`w780`/`w1280`).
+  - [ ] Ölü `/history` rotası, no-op `UserMenu` / `MovieDetail` butonları, konsol logları ve kullanılmayan paket/dosyaların temizlenmesi.
+  - [ ] `Server` için rate-limiting, `helmet` ve tutarlı CORS/JSON hata yakalayıcı eklenmesi.

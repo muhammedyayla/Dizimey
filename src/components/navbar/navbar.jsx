@@ -78,7 +78,6 @@ const Navbar = () => {
     localStorage.removeItem('token')
     localStorage.removeItem('user')
     setUser(null)
-    window.location.reload()
   }
 
   return (

@@ -11,23 +11,46 @@ dotenv.config()
 const app = express()
 const PORT = process.env.PORT || 3001
 
-// JWT Secret
-const JWT_SECRET = process.env.JWT_SECRET || 'dizimey-jwt-secret-key-2024-change-in-production-' + Math.random().toString(36).substring(2, 15)
+const isProduction = process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL)
 
-// CORS Configuration - Support both localhost and production
-const allowedOrigins = [
-  process.env.CORS_ORIGIN,
-  process.env.FRONTEND_URL,
-  // Fallback for development if env vars not set
-  ...(process.env.NODE_ENV !== 'production' ? ['http://localhost:5173'] : [])
-].filter(Boolean)
+// JWT Secret - Fail fast in production if missing
+const JWT_SECRET = process.env.JWT_SECRET || (isProduction ? null : 'dizimey-dev-only-jwt-secret')
+
+if (!JWT_SECRET) {
+  throw new Error('JWT_SECRET environment variable must be set in production')
+}
+
+if (!process.env.JWT_SECRET) {
+  console.warn('WARNING: JWT_SECRET is not set; using development-only fallback secret')
+}
+
+const normalizeOrigin = (value) => {
+  if (!value) return null
+  try {
+    return new URL(value.trim()).origin
+  } catch {
+    return value.trim().replace(/\/+$/, '')
+  }
+}
+
+// CORS Configuration - Exact origin match for localhost and production
+const allowedOrigins = new Set(
+  [
+    ...(process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(',') : []),
+    process.env.FRONTEND_URL,
+    ...(!isProduction ? ['http://localhost:5173', 'http://127.0.0.1:5173'] : [])
+  ]
+    .map(normalizeOrigin)
+    .filter(Boolean)
+)
 
 const corsOptions = {
   origin: function (origin, callback) {
-    // Allow requests with no origin (like mobile apps or curl requests)
+    // Allow requests with no origin (like server-to-server or curl requests)
     if (!origin) return callback(null, true)
 
-    if (allowedOrigins.includes(origin) || allowedOrigins.some(allowed => origin?.startsWith(allowed))) {
+    const normalizedOrigin = normalizeOrigin(origin)
+    if (normalizedOrigin && allowedOrigins.has(normalizedOrigin)) {
       callback(null, true)
     } else {
       callback(new Error('Not allowed by CORS'))
@@ -75,9 +98,10 @@ connectDB().catch(() => {
   console.error('Initial database connection failed, will retry on first request')
 })
 
-// Middleware to verify JWT token
+// Middleware to verify JWT token (Authorization Bearer header only)
 const verifyToken = (req, res, next) => {
-  const token = req.headers.authorization?.replace('Bearer ', '') || req.query.token
+  const authHeader = req.headers.authorization
+  const token = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : null
 
   if (!token) {
     return res.status(401).json({ success: false, message: 'Token bulunamadı' })
@@ -183,6 +207,14 @@ app.post('/api/auth/login', async (req, res) => {
     }
 
     const user = result.rows[0]
+    // Guard against legacy OAuth-created accounts without a local password hash
+    if (!user.password || typeof user.password !== 'string') {
+      return res.status(401).json({
+        success: false,
+        message: 'Bu hesap için şifre tanımlı değil. Lütfen yeni bir hesap oluşturun.'
+      })
+    }
+
     const isValidPassword = await bcrypt.compare(password, user.password)
 
     if (!isValidPassword) {
@@ -434,11 +466,21 @@ app.delete('/api/watch-progress/:tmdbId/:mediaType', verifyToken, async (req, re
   }
 })
 
+// CORS & unexpected error handler
+// eslint-disable-next-line no-unused-vars
+app.use((err, req, res, next) => {
+  if (err?.message === 'Not allowed by CORS') {
+    return res.status(403).json({ success: false, message: 'CORS politikası tarafından engellendi' })
+  }
+  console.error('Unhandled server error:', err)
+  return res.status(500).json({ success: false, message: 'Sunucu hatası' })
+})
+
 // Vercel serverless function compatibility
 export default app
 
-// For local development
-if (process.env.NODE_ENV !== 'production' || !process.env.VERCEL) {
+// For local development (never bind port inside Vercel serverless runtime)
+if (!process.env.VERCEL) {
   app.listen(PORT, () => {
     console.log(`Server running on port ${PORT}`)
   })
