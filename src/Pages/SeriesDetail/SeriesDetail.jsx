@@ -1,24 +1,31 @@
 import { useEffect, useMemo, useState } from 'react'
 import './SeriesDetail.css'
-import { useParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import { useDispatch, useSelector } from 'react-redux'
+import { MdPlayArrow, MdAdd, MdCheck, MdSearch, MdGroups } from 'react-icons/md'
+import axios from 'axios'
 import { getTvById } from '../../redux/slices/tvDetailSlice'
 import { buildTmdbImageUrl, TMDB_IMG_SIZES, API_TV_FIND_URL, API_KEY } from '../../constants/api'
+import { WATCH_TOGETHER } from '../../constants/path'
 import { addToFavorite, removeFromFavorite } from '../../redux/slices/favoritesSlice'
-import { MdPlayArrow, MdAdd, MdCheck, MdSearch } from 'react-icons/md'
-import RecommendCard from '../../components/recommendCard/RecommendCard'
 import { buildContinueKey } from '../../constants/playerProgress'
 import { setPlayerConfig, setAutoNext } from '../../redux/slices/playerSlice'
-import axios from 'axios'
+import { pushToast } from '../../redux/slices/uiSlice'
+import RecommendCard from '../../components/recommendCard/RecommendCard'
+import useTranslation from '../../hooks/useTranslation'
 
 const SeriesDetail = () => {
   const { id } = useParams()
+  const navigate = useNavigate()
   const dispatch = useDispatch()
+  const { lang, tmdbLang, t } = useTranslation()
+
   const { tvDetail, status: detailStatus, error: detailError } = useSelector((store) => store.tvDetail)
   const { movies } = useSelector((store) => store.favorite)
   const { entries: watchProgressEntries } = useSelector((store) => store.watchProgress)
   const player = useSelector((store) => store.player)
   const autoNext = player.autoNext
+
   const [isFavorite, setIsFavorite] = useState(false)
   const [selectedSeason, setSelectedSeason] = useState(1)
   const [episodeSearch, setEpisodeSearch] = useState('')
@@ -34,8 +41,8 @@ const SeriesDetail = () => {
     setTrailerKey(null)
     setLogoPath(null)
     setSeasonEpisodes([])
-    dispatch(getTvById(id))
-  }, [dispatch, id])
+    dispatch(getTvById({ id, lang }))
+  }, [dispatch, id, lang])
 
   useEffect(() => {
     if (String(tvDetail?.id) !== String(id)) {
@@ -63,12 +70,25 @@ const SeriesDetail = () => {
     setIsFavorite(Boolean(exists))
   }, [movies, id])
 
+  // Determine most recently watched episode for smart hero Resume button
+  const latestWatchedEpisode = useMemo(() => {
+    const matches = (watchProgressEntries || []).filter(
+      (entry) =>
+        (entry.type === 'episode' || entry.media_type === 'tv') && String(entry.id) === String(id)
+    )
+    return matches[0] || null
+  }, [watchProgressEntries, id])
+
   useEffect(() => {
     if (String(tvDetail?.id) === String(id) && tvDetail?.seasons?.length > 0) {
-      const firstSeason = tvDetail.seasons.find((s) => s.season_number >= 1) || tvDetail.seasons[0]
-      setSelectedSeason(firstSeason?.season_number || 1)
+      if (latestWatchedEpisode?.season) {
+        setSelectedSeason(Number(latestWatchedEpisode.season))
+      } else {
+        const firstSeason = tvDetail.seasons.find((s) => s.season_number >= 1) || tvDetail.seasons[0]
+        setSelectedSeason(firstSeason?.season_number || 1)
+      }
     }
-  }, [tvDetail, id])
+  }, [tvDetail, id, latestWatchedEpisode?.season])
 
   useEffect(() => {
     if (!id || selectedSeason === null || selectedSeason === undefined) return undefined
@@ -76,12 +96,14 @@ const SeriesDetail = () => {
     const fetchEpisodes = async () => {
       setLoadingEpisodes(true)
       try {
-        const res = await axios.get(`${API_TV_FIND_URL}/${id}/season/${selectedSeason}?api_key=${API_KEY}&language=tr-TR`)
+        const res = await axios.get(
+          `${API_TV_FIND_URL}/${id}/season/${selectedSeason}?api_key=${API_KEY}&language=${tmdbLang}`
+        )
         if (!cancelled) {
           setSeasonEpisodes(res.data.episodes || [])
         }
       } catch (error) {
-        console.error('Bölümler yüklenirken hata:', error)
+        console.error('Episodes fetch error:', error)
         if (!cancelled) {
           setSeasonEpisodes([])
         }
@@ -95,7 +117,7 @@ const SeriesDetail = () => {
     return () => {
       cancelled = true
     }
-  }, [id, selectedSeason])
+  }, [id, selectedSeason, tmdbLang])
 
   useEffect(() => {
     if (player.mediaType === 'tv' && String(player.tmdbId) === String(id)) {
@@ -103,13 +125,14 @@ const SeriesDetail = () => {
     }
   }, [player.mediaType, player.tmdbId, player.season, player.episode, id])
 
-  const displayTitle = tvDetail?.name || tvDetail?.original_name || 'Yükleniyor...'
+  const displayTitle = tvDetail?.name || tvDetail?.original_name || t('detail.loading')
 
   const handleFavorite = () => {
     if (!tvDetail?.id) return
 
     if (isFavorite) {
       dispatch(removeFromFavorite({ id: tvDetail.id, media_type: 'tv' }))
+      dispatch(pushToast({ message: t('toast.removedWatchlist', { title: displayTitle }), tone: 'info' }))
     } else {
       dispatch(
         addToFavorite({
@@ -119,8 +142,10 @@ const SeriesDetail = () => {
           title: tvDetail.name,
           vote_average: tvDetail.vote_average,
           poster_path: tvDetail.poster_path,
+          original_language: tvDetail.original_language,
         })
       )
+      dispatch(pushToast({ message: t('toast.addedWatchlist', { title: displayTitle }), tone: 'success' }))
     }
   }
 
@@ -131,54 +156,73 @@ const SeriesDetail = () => {
       return seasonEpisodes.map((ep) => ({
         season_number: selectedSeason,
         episode_number: ep.episode_number,
-        name: ep.name || `Bölüm ${ep.episode_number}`,
+        name: ep.name || t('detail.episodeNumber', { n: ep.episode_number }),
         overview: ep.overview || '',
         still_path: ep.still_path || tvDetail?.poster_path,
       }))
     }
     return []
-  }, [seasonEpisodes, selectedSeason, tvDetail])
+  }, [seasonEpisodes, selectedSeason, tvDetail, t])
 
   const handlePlayEpisode = (seasonNum, episodeNum) => {
     setSelectedEpisode({ season: seasonNum, episode: episodeNum })
-    dispatch(setPlayerConfig({
-      mediaType: 'tv',
-      tmdbId: tvDetail?.id || Number(id),
-      title: displayTitle,
-      season: seasonNum,
-      episode: episodeNum,
-      posterPath: tvDetail?.poster_path,
-      autoNext,
-      episodes: episodes
-        .filter((ep) => Number(ep.season_number) === Number(seasonNum))
-        .map((ep) => ({
-          season_number: ep.season_number,
-          episode_number: ep.episode_number,
-        })),
-    }))
+    dispatch(
+      setPlayerConfig({
+        mediaType: 'tv',
+        tmdbId: tvDetail?.id || Number(id),
+        title: displayTitle,
+        season: seasonNum,
+        episode: episodeNum,
+        posterPath: tvDetail?.poster_path,
+        autoNext,
+        episodes: episodes
+          .filter((ep) => Number(ep.season_number) === Number(seasonNum))
+          .map((ep) => ({
+            season_number: ep.season_number,
+            episode_number: ep.episode_number,
+          })),
+      })
+    )
+  }
+
+  const handleWatchTogether = () => {
+    if (!tvDetail?.id) return
+    navigate(WATCH_TOGETHER, {
+      state: {
+        presetMedia: {
+          id: tvDetail.id,
+          tmdbId: tvDetail.id,
+          mediaType: 'tv',
+          title: displayTitle,
+          posterPath: tvDetail.poster_path,
+          backdropPath: tvDetail.backdrop_path,
+          originalLanguage: tvDetail.original_language,
+        },
+      },
+    })
   }
 
   const filteredEpisodes = useMemo(() => {
     if (!episodeSearch.trim()) return episodes
-    return episodes.filter((ep) =>
-      ep.name?.toLowerCase().includes(episodeSearch.toLowerCase()) ||
-      ep.overview?.toLowerCase().includes(episodeSearch.toLowerCase())
+    return episodes.filter(
+      (ep) =>
+        ep.name?.toLowerCase().includes(episodeSearch.toLowerCase()) ||
+        ep.overview?.toLowerCase().includes(episodeSearch.toLowerCase())
     )
   }, [episodes, episodeSearch])
 
   const pickerEpisodes = useMemo(() => {
     if (!episodeSearch.trim()) return episodes
-    return episodes.filter((ep) =>
-      ep.name?.toLowerCase().includes(episodeSearch.toLowerCase()) ||
-      String(ep.episode_number).includes(episodeSearch) ||
-      ep.overview?.toLowerCase().includes(episodeSearch.toLowerCase())
+    return episodes.filter(
+      (ep) =>
+        ep.name?.toLowerCase().includes(episodeSearch.toLowerCase()) ||
+        String(ep.episode_number).includes(episodeSearch) ||
+        ep.overview?.toLowerCase().includes(episodeSearch.toLowerCase())
     )
   }, [episodes, episodeSearch])
 
   const episodeProgress = useMemo(() => {
-    const entriesByKey = new Map(
-      (watchProgressEntries || []).map((entry) => [entry.key, entry])
-    )
+    const entriesByKey = new Map((watchProgressEntries || []).map((entry) => [entry.key, entry]))
     return episodes.reduce((acc, ep) => {
       const key = buildContinueKey({
         type: 'episode',
@@ -212,10 +256,10 @@ const SeriesDetail = () => {
   if (detailStatus === 'failed' && !tvDetail?.id) {
     return (
       <div className='series-detail-page' style={{ padding: '140px 24px 80px', textAlign: 'center', color: '#fff' }}>
-        <h2 style={{ marginBottom: '12px' }}>Dizi bilgileri yüklenemedi</h2>
-        <p style={{ marginBottom: '20px', opacity: 0.8 }}>{detailError || 'Lütfen bağlantınızı kontrol edip tekrar deneyin.'}</p>
-        <button type='button' className='button button--primary' onClick={() => dispatch(getTvById(id))}>
-          Tekrar Dene
+        <h2 style={{ marginBottom: '12px' }}>{t('detail.seriesLoadError')}</h2>
+        <p style={{ marginBottom: '20px', opacity: 0.8 }}>{detailError || t('detail.checkConnection')}</p>
+        <button type='button' className='button button--primary' onClick={() => dispatch(getTvById({ id, lang }))}>
+          {t('home.retry')}
         </button>
       </div>
     )
@@ -227,6 +271,7 @@ const SeriesDetail = () => {
         {trailerKey ? (
           <div className='series-detail-hero__video'>
             <iframe
+              title={`${displayTitle} trailer`}
               src={`https://www.youtube.com/embed/${trailerKey}?autoplay=1&mute=1&loop=1&playlist=${trailerKey}&controls=0&showinfo=0&rel=0&iv_load_policy=3&modestbranding=1&playsinline=1`}
               frameBorder='0'
               allow='autoplay; encrypted-media'
@@ -242,7 +287,7 @@ const SeriesDetail = () => {
         )}
         <div className='series-detail-hero__overlay' />
         <div className='series-detail-hero__content'>
-          <p className='eyebrow'>Dizi Detayı</p>
+          <p className='eyebrow'>{t('detail.seriesEyebrow')}</p>
           {heroLogoUrl ? (
             <img src={heroLogoUrl} alt={displayTitle} className='series-detail-hero__logo' />
           ) : (
@@ -252,7 +297,12 @@ const SeriesDetail = () => {
           {tvDetail?.genres && tvDetail.genres.length > 0 && (
             <div className='series-detail-hero__genres'>
               {tvDetail.genres.map((genre) => (
-                <button key={genre.id} className='genre-chip'>
+                <button
+                  key={genre.id}
+                  type='button'
+                  className='genre-chip'
+                  onClick={() => navigate(`/genre/${genre.id}`)}
+                >
                   {genre.name}
                 </button>
               ))}
@@ -262,14 +312,28 @@ const SeriesDetail = () => {
             <button
               className='button button--primary'
               type='button'
-              onClick={() => handlePlayEpisode(1, 1)}
+              onClick={() =>
+                handlePlayEpisode(
+                  latestWatchedEpisode?.season || selectedSeason || 1,
+                  latestWatchedEpisode?.episode || 1
+                )
+              }
             >
               <MdPlayArrow aria-hidden='true' />
-              Oynat
+              {latestWatchedEpisode
+                ? t('detail.resumeEpisode', {
+                    season: latestWatchedEpisode.season || 1,
+                    episode: latestWatchedEpisode.episode || 1,
+                  })
+                : t('detail.play')}
             </button>
-            <button className='button button--secondary' onClick={handleFavorite}>
+            <button type='button' className='button button--secondary' onClick={handleFavorite}>
               {isFavorite ? <MdCheck aria-hidden='true' /> : <MdAdd aria-hidden='true' />}
-              {isFavorite ? 'Listemde' : 'Listeme Ekle'}
+              {isFavorite ? t('detail.inMyList') : t('detail.addToList')}
+            </button>
+            <button type='button' className='button button--ghost' onClick={handleWatchTogether}>
+              <MdGroups aria-hidden='true' />
+              {t('detail.watchTogether')}
             </button>
           </div>
         </div>
@@ -279,7 +343,7 @@ const SeriesDetail = () => {
         <div className='episodes-section'>
           <h2 className='section-title'>
             <span className='section-title__bar' />
-            Bölümler
+            {t('detail.episodes')}
           </h2>
           <div className='episodes-controls'>
             <div className='season-selector'>
@@ -290,7 +354,7 @@ const SeriesDetail = () => {
               >
                 {seasons.map((season) => (
                   <option key={season.id} value={season.season_number}>
-                    Sezon {season.season_number}
+                    {t('detail.season', { n: season.season_number })}
                   </option>
                 ))}
               </select>
@@ -299,7 +363,7 @@ const SeriesDetail = () => {
               <MdSearch className='episode-search__icon' />
               <input
                 type='text'
-                placeholder='Bölüm ara...'
+                placeholder={t('detail.searchEpisodes')}
                 value={episodeSearch}
                 onChange={(e) => setEpisodeSearch(e.target.value)}
                 className='episode-search__input'
@@ -310,7 +374,7 @@ const SeriesDetail = () => {
               className='button button--secondary episodes-controls__picker-btn'
               onClick={() => setIsEpisodePickerOpen(true)}
             >
-              Episodes
+              {t('detail.episodeDrawer')}
             </button>
           </div>
           <div className='episodes-list'>
@@ -323,9 +387,10 @@ const SeriesDetail = () => {
                   />
                   <div className='episode-card__play-overlay'>
                     <button
+                      type='button'
                       className='episode-card__play-btn'
                       onClick={() => handlePlayEpisode(episode.season_number, episode.episode_number)}
-                      aria-label={`${episode.name} oynat`}
+                      aria-label={`${episode.name} ${t('detail.play')}`}
                     >
                       <MdPlayArrow />
                     </button>
@@ -333,10 +398,10 @@ const SeriesDetail = () => {
                 </div>
                 <div className='episode-card__info'>
                   <h3 className='episode-card__title'>
-                    {episode.episode_number}. Bölüm: {episode.name}
+                    {t('detail.episodeNumber', { n: episode.episode_number })}: {episode.name}
                   </h3>
                   <p className='episode-card__description'>
-                    {episode.overview || 'Açıklama mevcut değil.'}
+                    {episode.overview || t('detail.noDescription')}
                   </p>
                 </div>
               </div>
@@ -347,7 +412,7 @@ const SeriesDetail = () => {
         <div className='cast-section'>
           <h2 className='section-title'>
             <span className='section-title__bar' />
-            Oyuncular
+            {t('detail.cast')}
           </h2>
           <div className='cast-grid'>
             {cast.length ? (
@@ -369,7 +434,7 @@ const SeriesDetail = () => {
                 )
               })
             ) : (
-              <p className='empty-state'>Oyuncu bilgisi bulunamadı.</p>
+              <p className='empty-state'>{t('detail.noCast')}</p>
             )}
           </div>
         </div>
@@ -377,7 +442,7 @@ const SeriesDetail = () => {
         <div className='recommendations-section'>
           <h2 className='section-title'>
             <span className='section-title__bar' />
-            Bunları da Beğenebilirsiniz
+            {t('detail.youMayLike')}
           </h2>
           <div className='recommendations-grid'>
             {similar.length ? (
@@ -385,7 +450,7 @@ const SeriesDetail = () => {
                 <RecommendCard key={item.id} item={{ ...item, media_type: item.media_type || 'tv' }} />
               ))
             ) : (
-              <p className='empty-state'>Benzer içerik bulunamadı.</p>
+              <p className='empty-state'>{t('detail.noSimilar')}</p>
             )}
           </div>
         </div>
@@ -400,15 +465,19 @@ const SeriesDetail = () => {
                 <MdSearch className='episode-search__icon' />
                 <input
                   type='text'
-                  placeholder='Bölüm adı ya da no ara...'
+                  placeholder={t('detail.searchEpisodesShort')}
                   value={episodeSearch}
                   onChange={(e) => setEpisodeSearch(e.target.value)}
                   className='episode-search__input'
                 />
               </div>
               <div className='episode-picker__actions'>
-                <button type='button' className='episode-picker__season-btn' onClick={() => setShowSeasonList((prev) => !prev)}>
-                  Sezon {selectedSeason}
+                <button
+                  type='button'
+                  className='episode-picker__season-btn'
+                  onClick={() => setShowSeasonList((prev) => !prev)}
+                >
+                  {t('detail.season', { n: selectedSeason })}
                 </button>
                 <label className='episode-picker__toggle'>
                   <input
@@ -416,9 +485,13 @@ const SeriesDetail = () => {
                     checked={autoNext}
                     onChange={(e) => dispatch(setAutoNext(e.target.checked))}
                   />
-                  <span>Auto Next</span>
+                  <span>{t('detail.autoNext')}</span>
                 </label>
-                <button type='button' className='episode-picker__close' onClick={() => setIsEpisodePickerOpen(false)}>
+                <button
+                  type='button'
+                  className='episode-picker__close'
+                  onClick={() => setIsEpisodePickerOpen(false)}
+                >
                   ×
                 </button>
               </div>
@@ -436,13 +509,13 @@ const SeriesDetail = () => {
                       setShowSeasonList(false)
                     }}
                   >
-                    Sezon {season.season_number}
+                    {t('detail.season', { n: season.season_number })}
                   </button>
                 ))}
               </div>
             ) : (
               <div className='episode-picker__list'>
-                {loadingEpisodes && <p className='empty-state'>Bölümler yükleniyor...</p>}
+                {loadingEpisodes && <p className='empty-state'>{t('detail.loadingEpisodes')}</p>}
                 {!loadingEpisodes &&
                   pickerEpisodes.map((episode, idx) => {
                     const key = `${episode.season_number}-${episode.episode_number}`
@@ -470,13 +543,19 @@ const SeriesDetail = () => {
                             src={buildTmdbImageUrl(episode.still_path || tvDetail?.poster_path, TMDB_IMG_SIZES.still)}
                             alt={`${episode.name} thumbnail`}
                           />
-                          {showWatching && <span className='episode-picker__watching'>WATCHING</span>}
+                          {showWatching && <span className='episode-picker__watching'>{t('detail.watching')}</span>}
                         </div>
                         <div className='episode-picker__meta'>
-                          <h3>{episode.episode_number}. Bölüm: {episode.name}</h3>
-                          <p>{minutesLeft > 0 ? `${minutesLeft} dk kaldı` : `${minutesTotal} dk`}</p>
+                          <h3>
+                            {t('detail.episodeNumber', { n: episode.episode_number })}: {episode.name}
+                          </h3>
+                          <p>
+                            {minutesLeft > 0
+                              ? t('detail.minLeft', { m: minutesLeft })
+                              : t('detail.minTotal', { m: minutesTotal })}
+                          </p>
                           <p className='episode-picker__overview'>
-                            {episode.overview || 'Açıklama mevcut değil.'}
+                            {episode.overview || t('detail.noDescription')}
                           </p>
                         </div>
                       </button>
@@ -492,4 +571,3 @@ const SeriesDetail = () => {
 }
 
 export default SeriesDetail
-

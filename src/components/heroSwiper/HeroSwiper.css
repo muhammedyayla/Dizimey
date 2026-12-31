@@ -1,12 +1,19 @@
 .hero-swiper {
     position: relative;
-    /* leave space for absolute navbar so content isn't hidden */
-    height: clamp(680px, 85vh, 1120px);
-    margin-bottom: 16px clamp(16px, 4vw, 64px) 0;
-    margin-top: 16px clamp(16px, 4vw, 64px) 0;
-    margin-left: 0;
-    margin-right: 0;
+    height: clamp(600px, 84vh, 880px);
+    width: 100%;
     overflow: hidden;
+    background: var(--color-background-dark);
+}
+
+.hero-swiper--skeleton {
+    padding: calc(var(--nav-height) + 24px) clamp(16px, 4vw, 56px) 24px;
+}
+
+.hero-swiper__skeleton-fill {
+    width: 100%;
+    height: 100%;
+    border-radius: 22px;
 }
 
 .hero-swiper__swiper {
@@ -26,13 +33,34 @@
     bottom: 0;
     left: 0;
     width: 100%;
-    height: 10%; /* bottom 10% fades to background */
-    background: linear-gradient(to bottom, rgba(0,0,0,0) 0%, #0a0a0a 100%);
+    height: 24%;
+    background: linear-gradient(180deg, rgba(8, 9, 13, 0) 0%, var(--color-background-dark) 100%);
     pointer-events: none;
     z-index: 2;
 }
 
-/* Inner layout: text content on the left, poster on the right */
+.hero-swiper__background {
+    position: absolute;
+    inset: 0;
+    background-size: cover;
+    background-position: center 22%;
+    transform: scale(1.04);
+    transition: transform 7s ease-out;
+}
+
+.swiper-slide-active .hero-swiper__background {
+    transform: scale(1);
+}
+
+.hero-swiper__overlay {
+    position: absolute;
+    inset: 0;
+    background:
+        linear-gradient(90deg, rgba(8, 9, 13, 0.92) 0%, rgba(8, 9, 13, 0.62) 48%, rgba(8, 9, 13, 0.25) 100%),
+        linear-gradient(180deg, rgba(8, 9, 13, 0.45) 0%, rgba(8, 9, 13, 0.25) 45%, rgba(8, 9, 13, 0.96) 100%);
+    z-index: 1;
+}
+
 .hero-swiper__inner {
     position: relative;
     z-index: 3;
@@ -40,115 +68,49 @@
     align-items: flex-end;
     justify-content: space-between;
     height: 100%;
-    padding: clamp(24px, 6vw, 72px);
-    gap: 32px;
-}
-
-/* Poster wrapper — right side */
-.hero-swiper__poster-wrap {
-    flex-shrink: 0;
-    display: flex;
-    align-items: flex-end;
-    height: 90%;
-    max-height: 520px;
-}
-
-.hero-swiper__poster {
-    height: 100%;
-    width: auto;
-    max-width: 240px;
-    object-fit: contain;
-    border-radius: 18px;
-    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.7);
-    display: block;
-}
-
-@media (max-width: 768px) {
-    .hero-swiper__poster-wrap {
-        display: none;
-    }
-}
-
-.hero-swiper__background {
-    position: absolute;
-    inset: 0;
-    background-size: cover;
-    background-position: center;
-    transition: background-image 0.8s ease-in;
-    height: 100%;
-    width: 100%;
-    min-height: 100%;
-}
-
-.hero-swiper__logo {
-    max-width: 100%;
-    max-height: 120px;
-    width: auto;
-    height: auto;
-    object-fit: contain;
-    margin-bottom: 8px;
-}
-
-.hero-swiper__overlay {
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(180deg, rgba(0, 0, 0, 0.55) 0%, rgba(10, 10, 12, 0.95) 75%);
-    z-index: 1;
+    padding: calc(var(--nav-height) + 32px) clamp(20px, 5vw, 72px) clamp(54px, 7vh, 84px);
+    gap: 40px;
 }
 
 .hero-swiper__content {
     display: flex;
     flex-direction: column;
-    gap: 18px;
-    max-width: 520px;
+    gap: 14px;
+    max-width: 660px;
     flex: 1;
     min-width: 0;
 }
 
-.hero-swiper__content h1 {
-    font-size: clamp(2.5rem, 5vw, 4.5rem);
+.hero-swiper__type-pill {
+    align-self: flex-start;
+    padding: 4px 10px;
+    border-radius: 7px;
+    background: rgba(229, 9, 20, 0.24);
+    border: 1px solid rgba(229, 9, 20, 0.42);
+    color: #ff7a80;
+    font-size: 0.7rem;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+}
+
+.hero-swiper__logo {
+    max-width: min(440px, 85%);
+    max-height: 118px;
+    width: auto;
+    height: auto;
+    object-fit: contain;
+    object-position: left center;
+    filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.6));
+}
+
+.hero-swiper__heading {
+    font-size: clamp(2.1rem, 4.6vw, 3.9rem);
+    font-weight: 900;
     margin: 0;
-    line-height: 1.05;
-}
-
-/*
-.hero-swiper__description {
-    color: var(--color-muted);
-    line-height: 1.6;
-}
-*/
-.hero-swiper__description {
-    color: var(--color-muted);
-    line-height: 1.65;
-    font-size: 1.05rem;
-    max-width: 800px;
-    width: 90%;
-    text-align: left;
-    margin: 1.5rem 0 0;
-    opacity: 0.95;
-    letter-spacing: 0.2px;
-
-    /* Maksimum 6 cümle gösterir */
-    overflow: hidden;
-    display: -webkit-box;
-    -webkit-line-clamp: 6;
-    -webkit-box-orient: vertical;
-    text-overflow: ellipsis;
-}
-
-@media (min-width: 768px) {
-    .hero-swiper__description {
-        max-width: 860px;
-        font-size: 1.1rem;
-    }
-}
-
-@media (min-width: 1200px) {
-    .hero-swiper__description {
-        max-width: 960px;
-        font-size: 1.15rem;
-        line-height: 1.7;
-    }
+    line-height: 1.04;
+    color: #fff;
+    text-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
 }
 
 .hero-swiper__meta {
@@ -156,52 +118,146 @@
     align-items: center;
     flex-wrap: wrap;
     gap: 8px;
-    color: var(--color-muted);
-    font-size: 0.95rem;
+    color: var(--color-text-secondary);
+    font-size: 0.92rem;
+    font-weight: 600;
 }
 
 .hero-swiper__meta .dot {
     width: 4px;
     height: 4px;
     border-radius: 50%;
-    background-color: rgba(255, 255, 255, 0.4);
-    display: inline-flex;
-    margin: 0 6px;
+    background-color: rgba(255, 255, 255, 0.35);
+    display: inline-block;
+    margin: 0 4px;
+}
+
+.hero-swiper__description {
+    color: var(--color-text-secondary);
+    line-height: 1.65;
+    font-size: clamp(0.92rem, 1.15vw, 1.05rem);
+    max-width: 600px;
+    margin: 0;
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
 }
 
 .hero-swiper__actions {
     display: flex;
     flex-wrap: wrap;
     gap: 12px;
-    margin-top: 12px;
+    margin-top: 8px;
+}
+
+.hero-swiper__party-btn {
+    backdrop-filter: blur(12px);
+    background: rgba(16, 18, 28, 0.55);
+}
+
+.hero-swiper__poster-wrap {
+    flex-shrink: 0;
+    display: flex;
+    align-items: flex-end;
+}
+
+.hero-swiper__poster {
+    width: clamp(190px, 16vw, 240px);
+    aspect-ratio: 2 / 3;
+    object-fit: cover;
+    border-radius: 18px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    box-shadow: 0 28px 70px rgba(0, 0, 0, 0.78);
+    transition: transform 350ms var(--ease-cinema);
+}
+
+.hero-swiper__poster:hover {
+    transform: translateY(-6px) scale(1.02);
 }
 
 .hero-swiper__nav {
     position: absolute;
     top: 50%;
     transform: translateY(-50%);
-    width: 52px;
-    height: 52px;
+    width: 46px;
+    height: 46px;
     border-radius: 50%;
-    border: none;
-    background-color: rgba(0, 0, 0, 0.45);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(10, 11, 16, 0.56);
+    backdrop-filter: blur(10px);
     color: #fff;
-    font-size: 2rem;
+    font-size: 1.8rem;
     cursor: pointer;
     display: grid;
     place-items: center;
-    transition: background-color 0.2s ease;
+    transition: background-color 200ms ease, border-color 200ms ease, transform 200ms var(--ease-cinema);
     z-index: 10;
 }
 
 .hero-swiper__nav:hover {
-    background-color: rgba(234, 42, 51, 0.6);
+    background-color: var(--color-primary);
+    border-color: var(--color-primary);
+    transform: translateY(-50%) scale(1.06);
 }
 
 .hero-swiper__nav--prev {
-    left: clamp(5px, 3vw, 5px);
+    left: 16px;
 }
 
 .hero-swiper__nav--next {
-    right: clamp(5px, 3vw, 5px);
+    right: 16px;
+}
+
+.hero-swiper__dots {
+    position: absolute;
+    left: 50%;
+    bottom: 20px;
+    transform: translateX(-50%);
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.hero-swiper__dot {
+    width: 24px;
+    height: 4px;
+    border-radius: 999px;
+    border: none;
+    background: rgba(255, 255, 255, 0.24);
+    cursor: pointer;
+    padding: 0;
+    transition: width 260ms var(--ease-cinema), background-color 220ms ease;
+}
+
+.hero-swiper__dot.is-active {
+    width: 42px;
+    background: var(--color-primary);
+}
+
+@media (max-width: 900px) {
+    .hero-swiper__poster-wrap {
+        display: none;
+    }
+}
+
+@media (max-width: 768px) {
+    .hero-swiper {
+        height: clamp(500px, 72vh, 620px);
+    }
+
+    .hero-swiper__inner {
+        padding: calc(var(--nav-height) + 16px) 16px 48px;
+    }
+
+    .hero-swiper__nav {
+        display: none;
+    }
+
+    .hero-swiper__actions .button {
+        min-width: auto;
+        padding: 11px 16px;
+        font-size: 0.84rem;
+    }
 }

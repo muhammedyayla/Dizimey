@@ -7,6 +7,8 @@ import {
 } from '../../services/backendApi'
 import { checkAuthSession, clearAuthSession, setAuthSession } from './authSlice'
 
+const ORDER_STORAGE_KEY = 'dizimey_watchlist_order'
+
 const getFavoriteFromStorage = () => {
   try {
     const raw = localStorage.getItem('favorite')
@@ -24,6 +26,37 @@ const writeFromFavoriteToStorage = (favorite) => {
   } catch {
     // Storage quota or private mode error
   }
+}
+
+const getItemKey = (item) => `${item?.media_type === 'tv' ? 'tv' : 'movie'}-${item?.id}`
+
+const readSavedOrder = () => {
+  try {
+    const raw = localStorage.getItem(ORDER_STORAGE_KEY)
+    const parsed = raw ? JSON.parse(raw) : []
+    return Array.isArray(parsed) ? parsed : []
+  } catch {
+    return []
+  }
+}
+
+const saveOrderKeys = (items) => {
+  try {
+    localStorage.setItem(ORDER_STORAGE_KEY, JSON.stringify((items || []).map(getItemKey)))
+  } catch {
+    // Storage error
+  }
+}
+
+const applySavedOrder = (items) => {
+  const order = readSavedOrder()
+  if (!order.length || !items.length) return items
+  const rankMap = new Map(order.map((key, idx) => [key, idx]))
+  return [...items].sort((a, b) => {
+    const rA = rankMap.has(getItemKey(a)) ? rankMap.get(getItemKey(a)) : Number.MAX_SAFE_INTEGER
+    const rB = rankMap.has(getItemKey(b)) ? rankMap.get(getItemKey(b)) : Number.MAX_SAFE_INTEGER
+    return rA - rB
+  })
 }
 
 const matchesFavoriteItem = (item, payload) => {
@@ -57,6 +90,7 @@ const normalizeFavoritePayload = (payload) => {
     title: displayTitle,
     ...(mediaType === 'tv' ? { name: payload.name || displayTitle } : {}),
     poster_path: payload.poster_path || '',
+    original_language: payload.original_language || '',
     vote_average: Number.isFinite(numericVote) ? numericVote : null,
   }
 }
@@ -98,7 +132,9 @@ export const fetchWatchlist = createAsyncThunk(
       if (!res.data?.success || !Array.isArray(res.data?.watchlist)) {
         return []
       }
-      return res.data.watchlist.map(normalizeBackendWatchlistItem).filter(Boolean)
+      return applySavedOrder(
+        res.data.watchlist.map(normalizeBackendWatchlistItem).filter(Boolean)
+      )
     } catch (error) {
       return rejectWithValue(error?.response?.data?.message || 'Watchlist yüklenemedi')
     }
@@ -189,6 +225,7 @@ export const favoritesSlice = createSlice({
       const exists = (state.movies || []).some((movie) => matchesFavoriteItem(movie, item))
       if (!exists) {
         state.movies = [item, ...(state.movies || [])]
+        saveOrderKeys(state.movies)
         if (persistGuest) {
           writeFromFavoriteToStorage(state.movies)
         }
@@ -199,8 +236,32 @@ export const favoritesSlice = createSlice({
       if (!item || item.id === undefined || item.id === null) return
 
       state.movies = (state.movies || []).filter((movie) => !matchesFavoriteItem(movie, item))
+      saveOrderKeys(state.movies)
       if (persistGuest) {
         writeFromFavoriteToStorage(state.movies)
+      }
+    },
+    reorderFavorites: (state, action) => {
+      const { fromIndex, toIndex } = action.payload || {}
+      if (
+        !Number.isInteger(fromIndex) ||
+        !Number.isInteger(toIndex) ||
+        fromIndex === toIndex ||
+        fromIndex < 0 ||
+        toIndex < 0 ||
+        fromIndex >= state.movies.length ||
+        toIndex >= state.movies.length
+      ) {
+        return
+      }
+
+      const next = [...state.movies]
+      const [moved] = next.splice(fromIndex, 1)
+      next.splice(toIndex, 0, moved)
+      state.movies = next
+      saveOrderKeys(next)
+      if (state.status === 'guest') {
+        writeFromFavoriteToStorage(next)
       }
     },
   },
@@ -233,5 +294,5 @@ export const favoritesSlice = createSlice({
   },
 })
 
-export const { addFavoriteLocal, removeFavoriteLocal } = favoritesSlice.actions
+export const { addFavoriteLocal, removeFavoriteLocal, reorderFavorites } = favoritesSlice.actions
 export default favoritesSlice.reducer

@@ -1,4 +1,3 @@
-import React from 'react'
 import './Tabs.css'
 
 const Tabs = ({ value, onChange, tabs }) => {
@@ -6,6 +5,7 @@ const Tabs = ({ value, onChange, tabs }) => {
     <div className='custom-tabs'>
       {tabs.map((tab) => (
         <button
+          type='button'
           key={tab.value}
           className={`custom-tabs__tab ${value === tab.value ? 'active' : ''}`}
           onClick={() => onChange(tab.value)}
@@ -18,4 +18,3 @@ const Tabs = ({ value, onChange, tabs }) => {
 }
 
 export default Tabs
-

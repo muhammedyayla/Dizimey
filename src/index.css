@@ -1,19 +1,37 @@
-@import url('https://fonts.googleapis.com/css2?family=Spline+Sans:wght@400;500;600;700;800;900&display=swap');
-
 :root {
-    --color-primary: #ea2a33;
-    --color-background-dark: #0b0b0d;
-    --color-panel: #17171c;
-    --color-panel-alt: #1f1f26;
-    --color-text: #f7f7f8;
-    --color-muted: rgba(255, 255, 255, 0.65);
+    --color-primary: #e50914;
+    --color-primary-hover: #f6121d;
+    --color-primary-soft: rgba(229, 9, 20, 0.16);
+    --color-gold: #f5c518;
+    --color-success: #22c55e;
+    --color-background-dark: #08090d;
+    --color-surface: #11131b;
+    --color-panel: #161822;
+    --color-panel-alt: #1e2130;
+    --color-panel-elevated: #242838;
+    --color-text: #f5f6f8;
+    --color-text-secondary: rgba(245, 246, 248, 0.78);
+    --color-muted: rgba(245, 246, 248, 0.58);
     --color-border: rgba(255, 255, 255, 0.08);
+    --color-border-strong: rgba(255, 255, 255, 0.16);
+    --nav-height: 74px;
+    --radius-sm: 10px;
+    --radius-md: 14px;
+    --radius-lg: 20px;
+    --shadow-card: 0 14px 36px rgba(0, 0, 0, 0.45);
+    --shadow-elevated: 0 24px 60px rgba(0, 0, 0, 0.65);
+    --ease-cinema: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 *,
 *::before,
 *::after {
     box-sizing: border-box;
+}
+
+html {
+    scroll-behavior: smooth;
+    color-scheme: dark;
 }
 
 html,
@@ -24,10 +42,21 @@ body,
 
 body {
     margin: 0;
-    font-family: 'Spline Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     background-color: var(--color-background-dark);
+    background-image:
+        radial-gradient(ellipse 80% 50% at 50% -10%, rgba(229, 9, 20, 0.11), transparent 60%),
+        radial-gradient(ellipse 60% 40% at 90% 10%, rgba(255, 255, 255, 0.03), transparent 55%);
+    background-attachment: fixed;
     color: var(--color-text);
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    line-height: 1.5;
+}
+
+h1, h2, h3, h4, h5 {
+    font-family: 'Outfit', 'Plus Jakarta Sans', system-ui, sans-serif;
+    letter-spacing: -0.02em;
 }
 
 a {
@@ -47,72 +76,212 @@ img {
 }
 
 button,
-input {
+input,
+select,
+textarea {
     font-family: inherit;
+}
+
+/* Custom sleek cinema scrollbar */
+::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+
+::-webkit-scrollbar-track {
+    background: #0b0c12;
+}
+
+::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.16);
+    border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: rgba(229, 9, 20, 0.72);
 }
 
 .eyebrow {
     text-transform: uppercase;
-    letter-spacing: 0.2em;
-    font-size: 0.75rem;
+    letter-spacing: 0.22em;
+    font-size: 0.72rem;
+    font-weight: 700;
     color: var(--color-muted);
     margin: 0;
 }
 
 .button {
-    min-width: 160px;
-    padding: 14px 20px;
+    min-width: 148px;
+    padding: 13px 22px;
     border-radius: 12px;
-    border: none;
+    border: 1px solid transparent;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 8px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
+    font-size: 0.9rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
     cursor: pointer;
-    transition: transform 0.2s ease, opacity 0.2s ease;
+    transition:
+        transform 220ms var(--ease-cinema),
+        background-color 220ms ease,
+        border-color 220ms ease,
+        box-shadow 220ms ease,
+        opacity 220ms ease;
+}
+
+.button svg {
+    font-size: 1.2rem;
 }
 
 .button--primary {
     background-color: var(--color-primary);
     color: #fff;
+    box-shadow: 0 10px 28px rgba(229, 9, 20, 0.34);
+}
+
+.button--primary:hover {
+    background-color: var(--color-primary-hover);
+    transform: translateY(-2px);
+    box-shadow: 0 14px 34px rgba(229, 9, 20, 0.45);
 }
 
 .button--secondary {
-    background-color: rgba(255, 255, 255, 0.15);
+    background-color: rgba(255, 255, 255, 0.11);
+    border-color: rgba(255, 255, 255, 0.14);
+    backdrop-filter: blur(12px);
     color: #fff;
 }
 
-.button:hover {
+.button--secondary:hover {
+    background-color: rgba(255, 255, 255, 0.19);
+    border-color: rgba(255, 255, 255, 0.28);
     transform: translateY(-2px);
 }
 
-/* Shared Card Title Animation (Hover) */
+.button--ghost {
+    background-color: transparent;
+    border-color: var(--color-border-strong);
+    color: var(--color-text);
+}
+
+.button--ghost:hover {
+    background-color: rgba(255, 255, 255, 0.08);
+    transform: translateY(-1px);
+}
+
+.button:active {
+    transform: translateY(0) scale(0.98);
+}
+
+.button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    transform: none;
+}
+
+/* Shared Card Title Slide-In on Trailer Preview */
 .card__title {
     position: absolute;
     bottom: 12px;
     left: 0;
-    transform: translateX(-100%);
+    transform: translateX(-104%);
     opacity: 0;
-    background: #ea2a33b3;
-    padding: 4px 12px;
-    transition: transform 0.4s ease-in, opacity 0.3s ease-in;
+    background: linear-gradient(90deg, rgba(229, 9, 20, 0.94), rgba(185, 8, 18, 0.85));
+    padding: 5px 12px;
+    transition: transform 360ms var(--ease-cinema), opacity 260ms ease;
     white-space: nowrap;
-    max-width: 90%;
+    max-width: 92%;
     overflow: hidden;
     text-overflow: ellipsis;
     z-index: 25;
-    font-size: 0.85rem;
+    font-size: 0.8rem;
     font-weight: 700;
     color: #fff;
-    border-top-right-radius: 4px;
-    border-bottom-right-radius: 4px;
+    border-top-right-radius: 6px;
+    border-bottom-right-radius: 6px;
     pointer-events: none;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
 }
 
 .card__title--visible {
     transform: translateX(0);
     opacity: 1;
+}
+
+/* Shimmer Skeleton */
+.dzm-skeleton {
+    position: relative;
+    overflow: hidden;
+    background-color: var(--color-panel);
+    border-radius: var(--radius-md);
+}
+
+.dzm-skeleton::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(
+        90deg,
+        transparent 0%,
+        rgba(255, 255, 255, 0.07) 50%,
+        transparent 100%
+    );
+    animation: dzmShimmer 1.5s infinite;
+}
+
+@keyframes dzmShimmer {
+    100% {
+        transform: translateX(100%);
+    }
+}
+
+@keyframes dzmFadeUp {
+    from {
+        opacity: 0;
+        transform: translateY(18px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes dzmPulse {
+    0%, 100% {
+        opacity: 1;
+        transform: scale(1);
+    }
+    50% {
+        opacity: 0.55;
+        transform: scale(0.85);
+    }
+}
+
+.dzm-reveal {
+    animation: dzmFadeUp 520ms var(--ease-cinema) both;
+}
+
+/* RTL text readability for Arabic without breaking carousels/player */
+html[data-rtl-text='true'] .hero-swiper__description,
+html[data-rtl-text='true'] .detail-body__text,
+html[data-rtl-text='true'] .detail-hero__description,
+html[data-rtl-text='true'] .series-detail-hero__description,
+html[data-rtl-text='true'] .wt-chat-msg__bubble {
+    direction: rtl;
+    text-align: right;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html {
+        scroll-behavior: auto;
+    }
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+    }
 }

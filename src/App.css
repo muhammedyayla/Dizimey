@@ -1,14 +1,19 @@
 .app {
     min-height: 100vh;
-    background-color: var(--color-background-dark);
+    background-color: transparent;
     color: var(--color-text);
     display: flex;
     flex-direction: column;
-    overflow-x: hidden;
+    overflow-x: clip;
+}
+
+.app__main {
+    flex: 1 0 auto;
+    width: 100%;
 }
 
 @media (max-width: 768px) {
     .app {
-        padding-bottom: 64px;
+        padding-bottom: 68px;
     }
-}
+}

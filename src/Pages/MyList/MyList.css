@@ -1,89 +1,168 @@
 .my-list {
-    width: 100%;
-    max-width: 1200px;
-    margin: 0 auto;
-    padding: 120px 24px 80px;
+    min-height: 100vh;
+    padding: calc(var(--nav-height) + 34px) clamp(16px, 4vw, 56px) 96px;
+}
+
+.my-list__header {
+    margin-bottom: 32px;
+}
+
+.my-list__header h1 {
+    margin: 6px 0 8px;
+    font-size: clamp(1.9rem, 4vw, 3rem);
+    font-weight: 900;
+}
+
+.my-list__subtitle {
+    margin: 0;
+    color: var(--color-text-secondary);
+    font-size: 0.94rem;
+}
+
+.my-list__empty {
+    margin: 56px auto;
+    max-width: 480px;
+    padding: 40px 28px;
+    border-radius: 22px;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    text-align: center;
     display: flex;
     flex-direction: column;
-    gap: 32px;
+    align-items: center;
+    gap: 14px;
 }
 
-.my-list h1 {
+.my-list__empty-icon {
+    width: 64px;
+    height: 64px;
+    border-radius: 18px;
+    background: rgba(229, 9, 20, 0.16);
+    color: var(--color-primary);
+    display: grid;
+    place-items: center;
     font-size: 2rem;
+}
+
+.my-list__empty h2 {
     margin: 0;
+    font-size: 1.4rem;
 }
 
-.my-list ul {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 20px;
-    justify-content: center;
+.my-list__empty p {
+    margin: 0;
+    color: var(--color-muted);
+    font-size: 0.9rem;
+    line-height: 1.6;
 }
 
-.my-list .pagination-component {
+.my-list__grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+    gap: 24px 18px;
+}
+
+.my-list__item-wrapper {
+    position: relative;
+    transition: transform 220ms var(--ease-cinema), opacity 200ms ease;
+    cursor: grab;
+}
+
+.my-list__item-wrapper .movie-card {
+    width: 100%;
+}
+
+.my-list__item-wrapper.is-dragging {
+    opacity: 0.4;
+    transform: scale(0.95);
+}
+
+.my-list__item-wrapper.is-drop-target {
+    outline: 2px dashed var(--color-primary);
+    outline-offset: 6px;
+    border-radius: 16px;
+}
+
+.my-list__rank-chip {
+    position: absolute;
+    bottom: 10px;
+    left: 10px;
+    z-index: 9;
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 4px 8px;
+    border-radius: 8px;
+    background: rgba(8, 9, 13, 0.82);
+    backdrop-filter: blur(8px);
+    color: var(--color-text-secondary);
+    font-size: 0.72rem;
+    font-weight: 800;
+    pointer-events: none;
+}
+
+.my-list__remove-btn {
+    position: absolute;
+    top: -10px;
+    right: -10px;
+    z-index: 20;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    background: rgba(14, 16, 24, 0.94);
+    color: #fff;
+    display: grid;
+    place-items: center;
+    font-size: 1rem;
+    cursor: pointer;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.55);
+    transition: background-color 180ms ease, transform 180ms ease;
+}
+
+.my-list__remove-btn:hover {
+    background: var(--color-primary);
+    transform: scale(1.1);
+}
+
+.pagination-component {
+    margin-top: 44px;
     display: flex;
     justify-content: center;
 }
 
 .pagination {
     display: flex;
-    gap: 10px;
-    padding: 0;
+    align-items: center;
+    gap: 8px;
 }
 
-.pagination li {
-    width: 42px;
-    height: 42px;
+.pagination li a {
+    min-width: 38px;
+    height: 38px;
+    padding: 0 10px;
+    border-radius: 10px;
+    border: 1px solid var(--color-border-strong);
+    background: var(--color-panel);
+    color: var(--color-text);
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    border-radius: 12px;
-    border: 1px solid rgba(255, 255, 255, 0.15);
+    font-weight: 700;
+    font-size: 0.86rem;
     cursor: pointer;
-    transition: background-color 0.2s ease;
+    transition: background-color 180ms ease, border-color 180ms ease;
 }
 
-.pagination li:hover {
-    background-color: rgba(255, 255, 255, 0.1);
+.pagination li.selected a {
+    background: var(--color-primary);
+    border-color: var(--color-primary);
+    color: #fff;
 }
 
-.my-list__item-wrapper {
-  position: relative;
-  transition: transform 0.2s ease;
-}
-
-.my-list__item-wrapper:hover {
-  transform: scale(1.03);
-  z-index: 10;
-}
-
-.my-list__remove-btn {
-  position: absolute;
-  top: -10px;
-  left: -10px;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  background-color: #ea2a33;
-  color: white;
-  border: 2px solid #141414;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 1.2rem;
-  line-height: 1;
-  cursor: pointer;
-  z-index: 20;
-  transition: all 0.2s ease;
-  box-shadow: 0 4px 8px rgba(0,0,0,0.5);
-  opacity: 0;
-}
-
-.my-list__item-wrapper:hover .my-list__remove-btn {
-  opacity: 1;
-}
-
-.my-list__remove-btn:hover {
-  transform: scale(1.15) rotate(90deg);
-  background-color: #ff3b45;
+@media (max-width: 640px) {
+    .my-list__grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px 12px;
+    }
 }

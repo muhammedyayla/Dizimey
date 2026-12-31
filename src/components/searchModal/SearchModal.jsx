@@ -1,46 +1,53 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react'
-import { MdSearch, MdClose, MdExpandMore, MdPlayArrow, MdInfo } from 'react-icons/md'
+import { useState, useEffect, useCallback, useRef } from 'react'
+import { MdSearch, MdClose, MdExpandMore, MdPlayArrow, MdInfo, MdArrowForward } from 'react-icons/md'
 import { Link } from 'react-router-dom'
 import { useDispatch, useSelector } from 'react-redux'
-import axios from 'axios'
-import { API_KEY } from '../../constants/api'
+import { buildTmdbImageUrl, TMDB_IMG_SIZES } from '../../constants/api'
+import { SEARCH } from '../../constants/path'
+import { fetchTmdbListWithOriginalPosters } from '../../services/tmdbService'
 import { setPlayerConfig } from '../../redux/slices/playerSlice'
+import useTranslation from '../../hooks/useTranslation'
 import './SearchModal.css'
 
 const SEARCH_MODAL_TABS = [
-  { id: 'multi', label: 'Movies & Series', endpoint: 'https://api.themoviedb.org/3/search/multi' },
-  { id: 'movie', label: 'Movies', endpoint: 'https://api.themoviedb.org/3/search/movie' },
-  { id: 'tv', label: 'Series', endpoint: 'https://api.themoviedb.org/3/search/tv' },
-  { id: 'anime', label: 'Animes', endpoint: 'https://api.themoviedb.org/3/search/tv', genre: 16 },
+  { id: 'multi', labelKey: 'search.tabAll', endpoint: 'https://api.themoviedb.org/3/search/multi' },
+  { id: 'movie', labelKey: 'search.tabMovies', endpoint: 'https://api.themoviedb.org/3/search/movie', defaultMediaType: 'movie' },
+  { id: 'tv', labelKey: 'search.tabSeries', endpoint: 'https://api.themoviedb.org/3/search/tv', defaultMediaType: 'tv' },
+  { id: 'anime', labelKey: 'search.tabAnimes', endpoint: 'https://api.themoviedb.org/3/search/tv', defaultMediaType: 'tv', genre: 16 },
 ]
 
 const SearchItem = ({ item, isExpanded, onToggle, onCloseModal }) => {
   const dispatch = useDispatch()
   const { genres } = useSelector((state) => state.genre)
-  
-  const title = item.title || item.name || item.original_title || item.original_name
+  const { t } = useTranslation()
+
+  const title = item.title || item.name || item.original_title || item.original_name || t('home.untitled')
   const year = (item.release_date || item.first_air_date)?.split('-')[0]
-  const rating = item.vote_average ? item.vote_average.toFixed(1) : '—'
-  const mediaType = item.media_type === 'tv' ? 'TV Show' : 'Movie'
+  const rating = item.vote_average ? Number(item.vote_average).toFixed(1) : '—'
   const typeKey = item.media_type === 'tv' ? 'tv' : 'movie'
+  const mediaType = typeKey === 'tv' ? t('card.series') : t('card.movie')
   const detailPath = `/${typeKey}/${item.id}`
-  
-  const genreNames = item.genre_ids 
-    ? item.genre_ids.map(id => genres.find(g => g.id === id)?.name).filter(Boolean).slice(0, 2).join(', ')
+
+  const genreNames = item.genre_ids
+    ? item.genre_ids
+        .map((id) => genres.find((g) => g.id === id)?.name)
+        .filter(Boolean)
+        .slice(0, 2)
+        .join(', ')
     : ''
 
-  const thumbUrl = item.poster_path 
-    ? `https://wsrv.nl/?url=https%3A%2F%2Fimage.tmdb.org%2Ft%2Fp%2Fw92${item.poster_path}&w=48&h=64&fit=cover&output=webp`
-    : null
+  const thumbUrl = buildTmdbImageUrl(item.poster_path, TMDB_IMG_SIZES.avatar)
 
   const handlePlay = (e) => {
     e.stopPropagation()
-    dispatch(setPlayerConfig({
-      mediaType: typeKey,
-      tmdbId: item.id,
-      title: title,
-      posterPath: item.poster_path
-    }))
+    dispatch(
+      setPlayerConfig({
+        mediaType: typeKey,
+        tmdbId: item.id,
+        title,
+        posterPath: item.poster_path,
+      })
+    )
     onCloseModal()
   }
 
@@ -54,11 +61,11 @@ const SearchItem = ({ item, isExpanded, onToggle, onCloseModal }) => {
             <div className='search-modal__item-thumb-placeholder'>{title.charAt(0)}</div>
           )}
         </div>
-        
+
         <div className='search-modal__item-info'>
           <h4 className='search-modal__item-title'>{title}</h4>
           <p className='search-modal__item-meta'>
-            {mediaType} • {year} • ⭐ {rating} {genreNames && `• ${genreNames}`}
+            {mediaType} {year ? `• ${year}` : ''} • ★ {rating} {genreNames && `• ${genreNames}`}
           </p>
         </div>
 
@@ -69,13 +76,13 @@ const SearchItem = ({ item, isExpanded, onToggle, onCloseModal }) => {
 
       {isExpanded && (
         <div className='search-modal__item-details'>
-          <p className='search-modal__item-overview'>{item.overview || 'No description available.'}</p>
+          <p className='search-modal__item-overview'>{item.overview || t('detail.noDescription')}</p>
           <div className='search-modal__item-actions'>
-            <button className='search-modal__btn search-modal__btn--play' onClick={handlePlay}>
-              <MdPlayArrow /> Play
+            <button type='button' className='search-modal__btn search-modal__btn--play' onClick={handlePlay}>
+              <MdPlayArrow /> {t('search.play')}
             </button>
             <Link to={detailPath} className='search-modal__btn search-modal__btn--more' onClick={onCloseModal}>
-              <MdInfo /> See More
+              <MdInfo /> {t('search.seeMore')}
             </Link>
           </div>
         </div>
@@ -85,13 +92,14 @@ const SearchItem = ({ item, isExpanded, onToggle, onCloseModal }) => {
 }
 
 const SearchModal = ({ open, onClose }) => {
-  const dispatch = useDispatch()
+  const { tmdbLang, t } = useTranslation()
   const [activeTab, setActiveTab] = useState('multi')
   const [query, setQuery] = useState('')
   const [results, setResults] = useState([])
   const [loading, setLoading] = useState(false)
-  const [expandedId, setExpandedId] = useState(null)
+  const [expandedKey, setExpandedKey] = useState(null)
   const inputRef = useRef(null)
+  const requestSeqRef = useRef(0)
 
   useEffect(() => {
     if (open && inputRef.current) {
@@ -99,9 +107,11 @@ const SearchModal = ({ open, onClose }) => {
       document.body.style.overflow = 'hidden'
     } else {
       document.body.style.overflow = 'auto'
-      setExpandedId(null) // Reset expanded state on close
+      setExpandedKey(null)
     }
-    return () => { document.body.style.overflow = 'auto' }
+    return () => {
+      document.body.style.overflow = 'auto'
+    }
   }, [open])
 
   useEffect(() => {
@@ -112,43 +122,62 @@ const SearchModal = ({ open, onClose }) => {
     return () => window.removeEventListener('keydown', handleEsc)
   }, [onClose])
 
-  const performSearch = useCallback(async (searchQuery, tabId) => {
-    if (!searchQuery.trim()) {
-      setResults([])
-      return
-    }
-
-    setLoading(true)
-    const tab = SEARCH_MODAL_TABS.find(t => t.id === tabId)
-    
-    try {
-      let url = `${tab.endpoint}?api_key=${API_KEY}&query=${encodeURIComponent(searchQuery)}&language=tr-TR&page=1&include_adult=false`
-      
-      if (tabId === 'anime' && tab.genre) {
-        url += `&with_genres=${tab.genre}`
+  const performSearch = useCallback(
+    async (searchQuery, tabId) => {
+      const reqId = ++requestSeqRef.current
+      if (!searchQuery.trim()) {
+        setResults([])
+        setLoading(false)
+        return
       }
 
-      const res = await axios.get(url)
-      let data = res.data.results || []
+      setLoading(true)
+      const tab = SEARCH_MODAL_TABS.find((item) => item.id === tabId) || SEARCH_MODAL_TABS[0]
 
-      if (tabId === 'anime') {
-        data = data.filter(item => item.genre_ids?.includes(16))
+      try {
+        const resData = await fetchTmdbListWithOriginalPosters(tab.endpoint, {
+          tmdbLang,
+          defaultMediaType: tab.defaultMediaType,
+          params: {
+            query: searchQuery.trim(),
+            page: 1,
+            include_adult: false,
+          },
+        })
+
+        if (requestSeqRef.current !== reqId) return
+
+        // Filter out TMDB `person` entries so every link resolves to a valid /movie/:id or /tv/:id
+        let data = (resData.results || []).filter(
+          (item) => item.media_type === 'movie' || item.media_type === 'tv'
+        )
+
+        if (tabId === 'anime' && tab.genre) {
+          data = data.filter((item) => item.genre_ids?.includes(tab.genre))
+        }
+
+        setResults(data)
+      } catch (error) {
+        if (requestSeqRef.current === reqId) {
+          console.error('Search error:', error)
+          setResults([])
+        }
+      } finally {
+        if (requestSeqRef.current === reqId) {
+          setLoading(false)
+        }
       }
-
-      setResults(data)
-    } catch (error) {
-      console.error('Search error:', error)
-    } finally {
-      setLoading(false)
-    }
-  }, [])
+    },
+    [tmdbLang]
+  )
 
   useEffect(() => {
+    if (!open) return undefined
     const timer = setTimeout(() => {
       performSearch(query, activeTab)
     }, 300)
     return () => clearTimeout(timer)
-  }, [query, activeTab, performSearch])
+  }, [open, query, activeTab, performSearch])
 
   if (!open) return null
 
@@ -156,20 +185,26 @@ const SearchModal = ({ open, onClose }) => {
     <div className='search-modal' onClick={onClose}>
       <div className='search-modal__container' onClick={(e) => e.stopPropagation()}>
         <div className='search-modal__header'>
-          <h2>Search</h2>
-          <button className='search-modal__close' onClick={onClose} aria-label='Close search'>
+          <h2>{t('search.title')}</h2>
+          <button
+            type='button'
+            className='search-modal__close'
+            onClick={onClose}
+            aria-label={t('player.close')}
+          >
             <MdClose />
           </button>
         </div>
 
         <div className='search-modal__tabs'>
-          {SEARCH_MODAL_TABS.map(tab => (
+          {SEARCH_MODAL_TABS.map((tab) => (
             <button
+              type='button'
               key={tab.id}
               className={`search-modal__tab ${activeTab === tab.id ? 'is-active' : ''}`}
               onClick={() => setActiveTab(tab.id)}
             >
-              {tab.label}
+              {t(tab.labelKey)}
             </button>
           ))}
         </div>
@@ -179,7 +214,7 @@ const SearchModal = ({ open, onClose }) => {
           <input
             ref={inputRef}
             type='text'
-            placeholder='Type here to search...'
+            placeholder={t('search.placeholder')}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
@@ -187,27 +222,41 @@ const SearchModal = ({ open, onClose }) => {
 
         <div className='search-modal__results'>
           {loading ? (
-             <div className='search-modal__state'>Searching...</div>
+            <div className='search-modal__state'>{t('search.searching')}</div>
           ) : results.length > 0 ? (
-            <div className='search-modal__list'>
-              {results.map(item => {
-                const itemId = item.id
-                const mediaType = item.media_type || (activeTab === 'movie' ? 'movie' : 'tv')
-                return (
-                  <SearchItem 
-                    key={itemId} 
-                    item={{...item, media_type: mediaType}}
-                    isExpanded={expandedId === itemId}
-                    onToggle={() => setExpandedId(expandedId === itemId ? null : itemId)}
-                    onCloseModal={onClose}
-                  />
-                )
-              })}
-            </div>
+            <>
+              <div className='search-modal__list'>
+                {results.map((item) => {
+                  const mediaType = item.media_type === 'tv' ? 'tv' : 'movie'
+                  const rowKey = `${mediaType}-${item.id}`
+                  return (
+                    <SearchItem
+                      key={rowKey}
+                      item={{ ...item, media_type: mediaType }}
+                      isExpanded={expandedKey === rowKey}
+                      onToggle={() => setExpandedKey(expandedKey === rowKey ? null : rowKey)}
+                      onCloseModal={onClose}
+                    />
+                  )
+                })}
+              </div>
+              {query.trim() && (
+                <div style={{ padding: '14px 4px 4px', display: 'flex', justifyContent: 'center' }}>
+                  <Link
+                    to={`${SEARCH}?q=${encodeURIComponent(query.trim())}&page=1`}
+                    className='button button--secondary'
+                    onClick={onClose}
+                  >
+                    <span>{t('search.viewAllResults')}</span>
+                    <MdArrowForward />
+                  </Link>
+                </div>
+              )}
+            </>
           ) : query.trim() ? (
-            <div className='search-modal__state'>No results found for "{query}"</div>
+            <div className='search-modal__state'>{t('search.noResults', { query })}</div>
           ) : (
-            <div className='search-modal__state'>Start typing to find movies, series and more...</div>
+            <div className='search-modal__state'>{t('search.startTyping')}</div>
           )}
         </div>
       </div>

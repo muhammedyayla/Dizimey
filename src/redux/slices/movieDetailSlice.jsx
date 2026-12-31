@@ -1,6 +1,8 @@
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit'
 import axios from 'axios'
 import { API_KEY, API_MOVIE_FIND_URL } from '../../constants/api'
+import { getLanguageMeta } from '../../i18n/translations'
+import { pickOriginalPosterFromImages } from '../../services/originalPoster'
 
 const initialState = {
   movieDetail: {},
@@ -8,44 +10,69 @@ const initialState = {
   error: null,
 }
 
-const LANGUAGE_TR = 'tr-TR'
-const LANGUAGE_EN = 'en-US'
+const IMAGE_LANGUAGES = 'en,tr,es,fr,de,ru,ar,ja,ko,it,pt,zh,hi,null'
 
-export const getMovieById = createAsyncThunk('getMovieById', async (id, { rejectWithValue }) => {
-  try {
-    const trRes = await axios.get(
-      `${API_MOVIE_FIND_URL}/${id}?api_key=${API_KEY}&language=${LANGUAGE_TR}&append_to_response=credits,similar,videos,images&include_image_language=en,null&include_video_language=en,tr,null`
-    )
-    const trData = trRes.data
+export const getMovieById = createAsyncThunk(
+  'getMovieById',
+  async (arg, { getState, rejectWithValue }) => {
+    const id = typeof arg === 'object' ? arg.id : arg
+    const code = (typeof arg === 'object' ? arg.lang : null) || getState().language?.code || 'tr'
+    const { tmdbLang } = getLanguageMeta(code)
+    const langPrefix = code.toLowerCase()
 
-    let fallbackOverview = trData.overview
-    let fallbackTitle = trData.title
+    try {
+      const res = await axios.get(
+        `${API_MOVIE_FIND_URL}/${id}?api_key=${API_KEY}&language=${tmdbLang}&append_to_response=credits,similar,videos,images&include_image_language=${IMAGE_LANGUAGES}&include_video_language=en,${langPrefix},null`
+      )
+      const data = res.data
 
-    // Türkçe özet veya başlık eksikse yalnızca o durumda hafif EN fallback isteği at
-    if (!fallbackOverview || !fallbackTitle) {
-      try {
-        const enRes = await axios.get(
-          `${API_MOVIE_FIND_URL}/${id}?api_key=${API_KEY}&language=${LANGUAGE_EN}`
-        )
-        fallbackOverview = fallbackOverview || enRes.data.overview
-        fallbackTitle = fallbackTitle || enRes.data.title
-      } catch {
-        // Fallback başarısız olursa mevcut Türkçe yanıtla devam et
+      let fallbackOverview = data.overview
+      let fallbackTitle = data.title
+
+      if (tmdbLang !== 'en-US' && (!fallbackOverview || !fallbackTitle)) {
+        try {
+          const enRes = await axios.get(`${API_MOVIE_FIND_URL}/${id}?api_key=${API_KEY}&language=en-US`)
+          fallbackOverview = fallbackOverview || enRes.data.overview
+          fallbackTitle = fallbackTitle || enRes.data.title
+        } catch {
+          // Keep localized payload
+        }
       }
-    }
 
-    return {
-      ...trData,
-      overview: fallbackOverview,
-      title: fallbackTitle || trData.original_title,
-      original_title: trData.original_title || fallbackTitle,
+      const originalPosterPath = pickOriginalPosterFromImages(
+        data.images?.posters || [],
+        data.original_language,
+        data.poster_path
+      )
+
+      const similarResults = (data.similar?.results || []).map((item) => {
+        const origLang = (item.original_language || '').toLowerCase()
+        return {
+          ...item,
+          media_type: 'movie',
+          _posterResolved: Boolean(origLang && origLang === langPrefix),
+        }
+      })
+
+      return {
+        ...data,
+        poster_path: originalPosterPath || data.poster_path,
+        _posterResolved: true,
+        overview: fallbackOverview,
+        title: fallbackTitle || data.original_title,
+        original_title: data.original_title || fallbackTitle,
+        similar: {
+          ...data.similar,
+          results: similarResults,
+        },
+      }
+    } catch (error) {
+      return rejectWithValue(
+        error?.response?.data?.status_message || error?.message || 'Film detayları yüklenemedi'
+      )
     }
-  } catch (error) {
-    return rejectWithValue(
-      error?.response?.data?.status_message || error?.message || 'Film detayları yüklenemedi'
-    )
   }
-})
+)
 
 export const movieDetailSlice = createSlice({
   name: 'movieDetail',
@@ -54,9 +81,10 @@ export const movieDetailSlice = createSlice({
   extraReducers: (builder) => {
     builder
       .addCase(getMovieById.pending, (state, action) => {
+        const targetId = typeof action.meta.arg === 'object' ? action.meta.arg.id : action.meta.arg
         state.status = 'loading'
         state.error = null
-        if (String(state.movieDetail?.id) !== String(action.meta.arg)) {
+        if (String(state.movieDetail?.id) !== String(targetId)) {
           state.movieDetail = {}
         }
       })

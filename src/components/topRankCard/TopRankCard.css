@@ -1,71 +1,77 @@
 .top-rank-card {
     display: flex;
-    align-items: center;
+    align-items: flex-end;
     gap: 0;
     flex-shrink: 0;
-    transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: transform 300ms var(--ease-cinema);
     position: relative;
-    padding-left: 20px;
+    padding-left: 16px;
+    cursor: grab;
+}
+
+.top-rank-card:active {
+    cursor: grabbing;
 }
 
 .top-rank-card:hover {
-    transform: translateY(-5px) scale(1.02);
-    z-index: 10;
+    transform: translateY(-7px) scale(1.02);
+    z-index: 12;
 }
 
 .top-rank-card__number {
-    font-size: clamp(4rem, 10vw, 8rem);
+    font-family: 'Outfit', sans-serif;
+    font-size: clamp(4.8rem, 9.5vw, 8.2rem);
     font-weight: 900;
-    color: rgba(234, 42, 51, 0.7);
-    line-height: 1;
+    color: rgba(229, 9, 20, 0.72);
+    line-height: 0.82;
     z-index: 1;
     user-select: none;
     pointer-events: none;
-    mix-blend-mode: plus-lighter;
-    -webkit-text-stroke: 2px rgba(255, 255, 255, 0.15);
+    -webkit-text-stroke: 2px rgba(255, 255, 255, 0.22);
 }
 
 .top-rank-card__poster-wrapper {
-    width: 15.5rem;
+    width: 210px;
     aspect-ratio: 2 / 3;
-    border-radius: 12px;
-    margin-left: -45px;
+    border-radius: 14px;
+    margin-left: -34px;
     z-index: 2;
     overflow: hidden;
     position: relative;
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
-    background-color: transparent;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    box-shadow: var(--shadow-card);
+    background-color: var(--color-panel);
 }
 
 .top-rank-card__poster {
     width: 100%;
     height: 100%;
     background-size: cover;
-    background-position: center;
+    background-position: center top;
     background-repeat: no-repeat;
-    transition: transform 0.4s ease;
+    transition: transform 420ms var(--ease-cinema);
 }
 
 .top-rank-card:hover .top-rank-card__poster {
-    transform: scale(1.1);
+    transform: scale(1.06);
 }
 
 .top-rank-card__badge {
     position: absolute;
     top: 10px;
     right: 10px;
-    display: flex;
+    display: inline-flex;
     align-items: center;
     gap: 4px;
-    padding: 6px 12px;
+    padding: 4px 9px;
     border-radius: 8px;
-    background: rgba(0, 0, 0, 0.6);
+    background: rgba(8, 9, 13, 0.72);
     backdrop-filter: blur(8px);
-    color: #ffcb39;
-    font-size: 0.8rem;
-    font-weight: 700;
+    color: var(--color-gold);
+    font-size: 0.74rem;
+    font-weight: 800;
     z-index: 5;
-    transition: opacity 0.3s ease;
+    transition: opacity 220ms ease;
 }
 
 .top-rank-card:hover .top-rank-card__badge {
@@ -75,13 +81,13 @@
 .top-rank-card__hover {
     position: absolute;
     inset: 0;
-    background: linear-gradient(0deg, rgba(0, 0, 0, 0.95) 0%, rgba(0, 0, 0, 0) 50%);
+    background: linear-gradient(0deg, rgba(8, 9, 13, 0.96) 0%, rgba(8, 9, 13, 0) 54%);
     display: flex;
     align-items: flex-end;
     justify-content: space-between;
-    padding: 16px;
+    padding: 14px;
     opacity: 0;
-    transition: opacity 0.3s ease;
+    transition: opacity 240ms ease;
     z-index: 3;
 }
 
@@ -93,34 +99,37 @@
     display: flex;
     flex-direction: column;
     gap: 2px;
-    max-width: 75%;
+    max-width: 74%;
 }
 
 .top-rank-card__hover-title {
-    font-size: 0.95rem;
+    font-size: 0.88rem;
     font-weight: 700;
     color: #fff;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
 }
 
 .top-rank-card__hover-genre {
-    font-size: 0.75rem;
-    color: rgba(255, 255, 255, 0.6);
+    font-size: 0.72rem;
+    color: var(--color-muted);
     font-weight: 600;
 }
 
 .top-rank-card__hover-year {
-    font-size: 0.8rem;
+    font-size: 0.76rem;
     font-weight: 700;
-    color: rgba(255, 255, 255, 0.8);
+    color: var(--color-text-secondary);
 }
 
 @media (max-width: 768px) {
     .top-rank-card__poster-wrapper {
-        width: 120px;
-        margin-left: -30px;
+        width: 148px;
+        margin-left: -26px;
+    }
+
+    .top-rank-card:hover {
+        transform: none;
     }
 }

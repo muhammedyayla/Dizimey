@@ -1,5 +1,8 @@
-export const HOME = "/"
-export const MY_LIST= "/mylist"
-export const MOVIE_DETAIL = "/movie/:id"
-export const TV_DETAIL = "/tv/:id"
-export const SEARCH = "/search"
+export const HOME = '/'
+export const MY_LIST = '/mylist'
+export const MOVIE_DETAIL = '/movie/:id'
+export const TV_DETAIL = '/tv/:id'
+export const SEARCH = '/search'
+export const GENRE_DETAIL = '/genre/:genreId'
+export const WATCH_TOGETHER = '/watch-together'
+export const WATCH_TOGETHER_ROOM = '/watch-together/:roomCode'

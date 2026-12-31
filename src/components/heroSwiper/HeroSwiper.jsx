@@ -1,16 +1,25 @@
-import React, { useRef, useEffect, useState } from 'react'
+import React, { useRef, useEffect, useState, useMemo } from 'react'
 import { Swiper, SwiperSlide } from 'swiper/react'
 import { Autoplay, Navigation, EffectFade } from 'swiper/modules'
-import { MdChevronLeft, MdChevronRight, MdInfoOutline, MdPlayArrow } from 'react-icons/md'
+import { MdChevronLeft, MdChevronRight, MdInfoOutline, MdPlayArrow, MdGroups } from 'react-icons/md'
 import { useNavigate } from 'react-router-dom'
-import { buildTmdbImageUrl, TMDB_IMG_SIZES, API_MOVIE_IMAGES_URL, API_TV_IMAGES_URL, API_KEY } from '../../constants/api'
 import axios from 'axios'
+import {
+  buildTmdbImageUrl,
+  TMDB_IMG_SIZES,
+  API_MOVIE_IMAGES_URL,
+  API_TV_IMAGES_URL,
+  API_KEY,
+} from '../../constants/api'
+import { WATCH_TOGETHER } from '../../constants/path'
+import useTranslation from '../../hooks/useTranslation'
+import { resolveOriginalPoster } from '../../services/originalPoster'
 import 'swiper/css'
 import 'swiper/css/navigation'
 import 'swiper/css/effect-fade'
 import './HeroSwiper.css'
 
-const getEnglishTitle = (item) =>
+const getDisplayTitle = (item) =>
   item?.title || item?.name || item?.original_title || item?.original_name || ''
 
 const HeroSwiper = ({ movies, genres, onPlay }) => {
@@ -19,8 +28,10 @@ const HeroSwiper = ({ movies, genres, onPlay }) => {
   const prevRef = useRef(null)
   const nextRef = useRef(null)
   const [logos, setLogos] = useState({})
+  const [nativePosters, setNativePosters] = useState({})
   const fetchedLogoIdsRef = useRef(new Set())
   const navigate = useNavigate()
+  const { t } = useTranslation()
 
   useEffect(() => {
     if (swiper && prevRef.current && nextRef.current) {
@@ -31,14 +42,14 @@ const HeroSwiper = ({ movies, genres, onPlay }) => {
     }
   }, [swiper])
 
-  const genreMap = React.useMemo(() => {
-    return genres.reduce((acc, genre) => {
+  const genreMap = useMemo(() => {
+    return (genres || []).reduce((acc, genre) => {
       acc[genre.id] = genre.name
       return acc
     }, {})
   }, [genres])
 
-  // Yalnızca aktif slide ve bir sonraki slide için logo çek (10 toplu istek yerine lazy prefetch)
+  // Lazily fetch TMDB logos + native original-language posters for active & next slide
   useEffect(() => {
     if (!movies.length) return undefined
 
@@ -54,41 +65,60 @@ const HeroSwiper = ({ movies, genres, onPlay }) => {
 
     if (!candidates.length) return undefined
 
-    const fetchVisibleLogos = async () => {
+    const fetchVisibleAssets = async () => {
       const results = await Promise.all(
         candidates.map(async (movie) => {
           fetchedLogoIdsRef.current.add(movie.id)
+          const mediaType = movie.media_type || (movie.first_air_date ? 'tv' : 'movie')
           try {
-            const mediaType = movie.media_type || (movie.first_air_date ? 'tv' : 'movie')
             const imagesUrl =
               mediaType === 'tv'
                 ? `${API_TV_IMAGES_URL}/${movie.id}/images`
                 : `${API_MOVIE_IMAGES_URL}/${movie.id}/images`
-            const res = await axios.get(
-              `${imagesUrl}?api_key=${API_KEY}&include_image_language=en,null`
-            )
+
+            const [logoRes, nativePoster] = await Promise.all([
+              axios.get(`${imagesUrl}?api_key=${API_KEY}&include_image_language=en,null`),
+              !movie._posterResolved && movie.original_language
+                ? resolveOriginalPoster({
+                    id: movie.id,
+                    mediaType,
+                    originalLanguage: movie.original_language,
+                    fallbackPosterPath: movie.poster_path,
+                  })
+                : Promise.resolve(movie.poster_path),
+            ])
+
             const logo =
-              res.data.logos?.find((item) => item.iso_639_1 === 'en') || res.data.logos?.[0]
-            return { id: movie.id, logoPath: logo?.file_path || null }
-          } catch (error) {
+              logoRes.data.logos?.find((item) => item.iso_639_1 === 'en') || logoRes.data.logos?.[0]
+            return {
+              id: movie.id,
+              logoPath: logo?.file_path || null,
+              posterPath: nativePoster || movie.poster_path || null,
+            }
+          } catch {
             fetchedLogoIdsRef.current.delete(movie.id)
-            console.error(`Logo yüklenirken hata (${movie.id}):`, error)
             return null
           }
         })
       )
 
       if (cancelled) return
-      const updates = {}
+      const nextLogos = {}
+      const nextPosters = {}
       results.forEach((result) => {
-        if (result) updates[result.id] = result.logoPath
+        if (!result) return
+        nextLogos[result.id] = result.logoPath
+        if (result.posterPath) nextPosters[result.id] = result.posterPath
       })
-      if (Object.keys(updates).length > 0) {
-        setLogos((prev) => ({ ...prev, ...updates }))
+      if (Object.keys(nextLogos).length > 0) {
+        setLogos((prev) => ({ ...prev, ...nextLogos }))
+      }
+      if (Object.keys(nextPosters).length > 0) {
+        setNativePosters((prev) => ({ ...prev, ...nextPosters }))
       }
     }
 
-    fetchVisibleLogos()
+    fetchVisibleAssets()
     return () => {
       cancelled = true
     }
@@ -96,25 +126,45 @@ const HeroSwiper = ({ movies, genres, onPlay }) => {
 
   const renderBackdrop = (movie) => {
     if (!movie) return ''
-    const path = movie.backdrop_path || movie.poster_path
+    const path = movie.backdrop_path || nativePosters[movie.id] || movie.poster_path
     return buildTmdbImageUrl(path, TMDB_IMG_SIZES.backdrop)
+  }
+
+  if (!movies.length) {
+    return (
+      <section className='hero-swiper hero-swiper--skeleton'>
+        <div className='dzm-skeleton hero-swiper__skeleton-fill' />
+      </section>
+    )
   }
 
   return (
     <section className='hero-swiper'>
-      <button ref={prevRef} className='hero-swiper__nav hero-swiper__nav--prev' aria-label='Önceki'>
+      <button
+        type='button'
+        ref={prevRef}
+        className='hero-swiper__nav hero-swiper__nav--prev'
+        aria-label={t('hero.prev')}
+      >
         <MdChevronLeft />
       </button>
-      <button ref={nextRef} className='hero-swiper__nav hero-swiper__nav--next' aria-label='Sonraki'>
+      <button
+        type='button'
+        ref={nextRef}
+        className='hero-swiper__nav hero-swiper__nav--next'
+        aria-label={t('hero.next')}
+      >
         <MdChevronRight />
       </button>
+
       <Swiper
         modules={[Autoplay, Navigation, EffectFade]}
         spaceBetween={0}
         slidesPerView={1}
         effect='fade'
+        fadeEffect={{ crossFade: true }}
         autoplay={{
-          delay: 4000,
+          delay: 5500,
           disableOnInteraction: false,
         }}
         loop={movies.length > 1}
@@ -122,7 +172,8 @@ const HeroSwiper = ({ movies, genres, onPlay }) => {
         onSlideChange={(instance) => setActiveIndex(instance.realIndex ?? instance.activeIndex ?? 0)}
         className='hero-swiper__swiper'
       >
-        {movies.map((movie) => {
+        {movies.map((movie, slideIdx) => {
+          const mediaType = movie.media_type || (movie.first_air_date ? 'tv' : 'movie')
           const heroGenres = movie?.genre_ids
             ?.map((id) => genreMap[id])
             .filter(Boolean)
@@ -131,21 +182,41 @@ const HeroSwiper = ({ movies, genres, onPlay }) => {
 
           const heroMetaItems = []
           if (heroGenres) heroMetaItems.push(heroGenres)
-          const year = movie?.release_date || movie?.first_air_date ? new Date(movie.release_date || movie.first_air_date).getFullYear() : ''
+          const year = (movie?.release_date || movie?.first_air_date || '').slice(0, 4)
           if (year) heroMetaItems.push(year)
-          if (movie?.vote_average) heroMetaItems.push(`${movie.vote_average.toFixed(1)} IMDb`)
+          if (movie?.vote_average) heroMetaItems.push(`★ ${Number(movie.vote_average).toFixed(1)}`)
+
+          const posterPath = nativePosters[movie.id] || movie.poster_path
+          const title = getDisplayTitle(movie) || 'Dizimey'
 
           const handlePlayClick = () => {
-            if (onPlay) onPlay(movie)
+            if (onPlay) onPlay({ ...movie, poster_path: posterPath })
           }
 
           const handleInfoClick = () => {
-            const path = movie.media_type === 'tv' ? `/tv/${movie.id}` : `/movie/${movie.id}`
-            navigate(path)
+            navigate(mediaType === 'tv' ? `/tv/${movie.id}` : `/movie/${movie.id}`)
           }
 
+          const handleWatchTogether = () => {
+            navigate(WATCH_TOGETHER, {
+              state: {
+                presetMedia: {
+                  id: movie.id,
+                  tmdbId: movie.id,
+                  mediaType,
+                  title,
+                  posterPath,
+                  backdropPath: movie.backdrop_path || '',
+                  originalLanguage: movie.original_language || '',
+                },
+              },
+            })
+          }
+
+          const HeadingTag = slideIdx === 0 ? 'h1' : 'h2'
+
           return (
-            <SwiperSlide key={movie.id} className='hero-swiper__slide'>
+            <SwiperSlide key={`${mediaType}-${movie.id}`} className='hero-swiper__slide'>
               <div
                 className='hero-swiper__background'
                 style={{ backgroundImage: renderBackdrop(movie) ? `url(${renderBackdrop(movie)})` : undefined }}
@@ -153,19 +224,20 @@ const HeroSwiper = ({ movies, genres, onPlay }) => {
               <div className='hero-swiper__overlay' />
               <div className='hero-swiper__inner'>
                 <div className='hero-swiper__content'>
+                  <span className='hero-swiper__type-pill'>
+                    {mediaType === 'tv' ? t('card.series') : t('card.movie')}
+                  </span>
+
                   {logos[movie.id] ? (
                     <img
                       src={buildTmdbImageUrl(logos[movie.id], TMDB_IMG_SIZES.logo)}
-                      alt={getEnglishTitle(movie)}
+                      alt={title}
                       className='hero-swiper__logo'
                     />
                   ) : (
-                    <h1>{getEnglishTitle(movie) || 'Dizimey Originals'}</h1>
+                    <HeadingTag className='hero-swiper__heading'>{title}</HeadingTag>
                   )}
-                  <p className='hero-swiper__description'>
-                    {movie?.overview ||
-                      'En popüler film ve dizileri izlemek için hazır olun. Keşfetmeye başlamak için aşağı kaydırın.'}
-                  </p>
+
                   {heroMetaItems.length > 0 && (
                     <div className='hero-swiper__meta'>
                       {heroMetaItems.map((item, index) => (
@@ -176,22 +248,36 @@ const HeroSwiper = ({ movies, genres, onPlay }) => {
                       ))}
                     </div>
                   )}
+
+                  <p className='hero-swiper__description'>
+                    {movie?.overview || t('hero.fallbackOverview')}
+                  </p>
+
                   <div className='hero-swiper__actions'>
-                    <button type="button" className='button button--primary' onClick={handlePlayClick}>
+                    <button type='button' className='button button--primary' onClick={handlePlayClick}>
                       <MdPlayArrow aria-hidden='true' />
-                      Oynat
+                      {t('hero.play')}
                     </button>
-                    <button type="button" className='button button--secondary' onClick={handleInfoClick}>
+                    <button type='button' className='button button--secondary' onClick={handleInfoClick}>
                       <MdInfoOutline aria-hidden='true' />
-                      Daha Fazla Bilgi
+                      {t('hero.moreInfo')}
+                    </button>
+                    <button
+                      type='button'
+                      className='button button--ghost hero-swiper__party-btn'
+                      onClick={handleWatchTogether}
+                    >
+                      <MdGroups aria-hidden='true' />
+                      {t('hero.watchTogether')}
                     </button>
                   </div>
                 </div>
-                {movie?.poster_path && (
+
+                {posterPath && (
                   <div className='hero-swiper__poster-wrap'>
                     <img
-                      src={buildTmdbImageUrl(movie.poster_path, TMDB_IMG_SIZES.poster)}
-                      alt={getEnglishTitle(movie)}
+                      src={buildTmdbImageUrl(posterPath, TMDB_IMG_SIZES.poster)}
+                      alt={title}
                       className='hero-swiper__poster'
                     />
                   </div>
@@ -201,9 +287,20 @@ const HeroSwiper = ({ movies, genres, onPlay }) => {
           )
         })}
       </Swiper>
+
+      <div className='hero-swiper__dots' aria-hidden='true'>
+        {movies.map((m, idx) => (
+          <button
+            key={m.id}
+            type='button'
+            className={`hero-swiper__dot ${idx === activeIndex % movies.length ? 'is-active' : ''}`}
+            onClick={() => swiper?.slideToLoop(idx)}
+            aria-label={`Slide ${idx + 1}`}
+          />
+        ))}
+      </div>
     </section>
   )
 }
 
 export default HeroSwiper
-

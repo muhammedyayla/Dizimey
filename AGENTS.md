@@ -14,7 +14,7 @@ Bu dosya, Dizimey reposunda çalışan tüm AI ajanları ve geliştiriciler içi
 
 ## 2. Token ve Bağlam Disiplini
 1. **Görev odaklı okuma:** Görev başlangıcında önce `.memory-bank/activeContext.md`, ardından yalnızca aşağıdaki eşleşen dosyayı aç; gerekmedikçe tüm `.memory-bank/` klasörünü birden okuma:
-   - **API, Auth, DB, Redux, Player veya Routing mantığı:** `.memory-bank/systemPatterns.md`
+   - **API, Auth, DB, Redux, Player, Watch Together veya Routing mantığı:** `.memory-bank/systemPatterns.md`
    - **Kurulum, env anahtarları, Vite/Vercel/GitHub Pages deploy, bağımlılıklar:** `.memory-bank/techContext.md`
    - **Ekranlar, kullanıcı akışları, UI/UX beklentileri:** `.memory-bank/productContext.md`
    - **Proje amacı, kapsamı, hedefler ve ana giriş noktaları:** `.memory-bank/projectbrief.md`
@@ -24,11 +24,12 @@ Bu dosya, Dizimey reposunda çalışan tüm AI ajanları ve geliştiriciler içi
 4. **Gizlilik:** Hiçbir belgede, commit mesajında veya yanıtta gizli anahtar, token, parola ya da bağlantı dizesi değeri yazma; yalnızca ortam değişkeni adlarını (`DATABASE_URL`, `JWT_SECRET`, `VITE_API_KEY` vb.) belirt.
 
 ## 3. Mimari Sınırlar (Kırılmaması Gereken Varsayımlar)
-- **Frontend:** React 18 + Vite 5 + Redux Toolkit (9 slice) + `HashRouter`. `vite.config.js` içindeki `base: '/Dizimey/'` GitHub Pages dağıtımıyla doğrudan bağlantılıdır; kök-göreli sert yönlendirmeler (`window.location.href = '/'`) GitHub Pages'te 404 üretir — daima `react-router-dom` navigasyonu kullan.
-- **Backend:** Express 4 (`server/index.js`), Vercel serverless giriş noktası `api/index.js` + `vercel.json` üzerinden sunulur. `api/index.js` export'unu kaldırma; `!process.env.VERCEL` port bağlama korumasını bozma; Vercel runtime için backend bağımlılıklarının kök `package.json` ile `server/package.json` arasında senkron kalmasına dikkat et.
-- **Veritabanı:** Neon PostgreSQL (`pg.Pool`, parametreli SQL). Otomatik migration runner yoktur; idempotent şema tanımı `server/schema.sql` içindedir ve canlı veritabanında Neon SQL Editor üzerinden manuel uygulanır. `watch_progress."current_time"` ayrılmış anahtar kelime olduğundan çift tırnakla kullanılmalı, `session_id` `UUID` uyumlu tutulmalıdır.
-- **Medya & Oynatıcı:** TMDB API v3 (`src/constants/api.jsx`), VidGold embed oynatıcı (`src/components/player/PlayerModal.jsx`, `PLAYER_EVENT` / `SET_TIME`, origin doğrulaması, `sandbox` eklenmez), YouTube fragman embed'leri (`CardTrailerOverlay` hedef origin `'https://www.youtube.com'`).
-- **Kimlik Doğrulama & Güvenlik:** JWT (`Authorization: Bearer` only) + `bcryptjs` + `enforceOwnUserScope` IDOR koruması + exact-origin CORS + üretimde zorunlu `JWT_SECRET`. Google OAuth `e5963c1` ile kaldırılmıştır; yeniden eklenecekse backend, `HashRouter` uyumlu callback ve DB şeması birlikte tasarlanmalıdır.
+- **Frontend:** React 18 + Vite 5 + Redux Toolkit (10 slice, `language` dahil) + `HashRouter`. `vite.config.js` içindeki `base: '/Dizimey/'` GitHub Pages dağıtımıyla doğrudan bağlantılıdır; kök-göreli sert yönlendirmeler (`window.location.href = '/'`) GitHub Pages'te 404 üretir — daima `react-router-dom` navigasyonu kullan.
+- **Navbar & Afiş Standartları:** Navbar daima top-fixed (`position: fixed; top: 0`) kalmalıdır. Tüm film/dizi kartları 2:3 oranında olmalı ve `tmdbService.jsx` / `originalPoster.jsx` aracılığıyla orijinal dil afişlerini kullanmalıdır (yabancı filmlerde Türkçe afiş gösterilmez).
+- **Backend:** Express 4 (`server/index.js`), Vercel serverless giriş noktası `api/index.js` + `vercel.json` üzerinden sunulur. `api/index.js` export'unu kaldırma; `!process.env.VERCEL` port bağlama korumasını bozma; Vercel serverless ortamında kalıcı WebSocket sunucusu açma (Watch Together REST delta-polling + `X-Room-Token` ile çalışır); backend bağımlılıklarını kök `package.json` ile `server/package.json` arasında senkron tut.
+- **Veritabanı:** Neon PostgreSQL (`pg.Pool`, parametreli SQL). Otomatik migration runner yoktur; idempotent şema tanımı `server/schema.sql` içindedir (`users`, `watchlist`, `watch_progress`, `watch_rooms`, `watch_room_participants`, `watch_room_messages`) ve Neon SQL Editor üzerinden manuel uygulanır. `watch_progress."current_time"` çift tırnaklı, `session_id` `UUID` uyumlu tutulmalıdır.
+- **Medya & Oynatıcı:** TMDB API v3 (`src/constants/api.jsx`), VidGold embed oynatıcı (`PlayerModal.jsx` ve `WatchTogether.jsx`; `PLAYER_EVENT` / `SET_TIME`, origin doğrulaması, `sandbox` eklenmez). **Bağımsız `PlayerModal` çerçevesinin önüne hiçbir görsel/katman yerleştirilmez.**
+- **Kimlik Doğrulama & Güvenlik:** JWT (`Authorization: Bearer`, Watch Together için `X-Room-Token`) + `bcryptjs` + `enforceOwnUserScope` IDOR koruması + exact-origin CORS + üretimde zorunlu `JWT_SECRET`. Google OAuth `e5963c1` ile kaldırılmıştır.
 
 ## 4. Doğrulama Kuralı
 - Projede otomatik test paketi bulunmadığından değişiklikleri küçük ve izole tut.

@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
 import { MdVolumeOff, MdVolumeUp } from 'react-icons/md'
+import useTranslation from '../../hooks/useTranslation'
 import './CardTrailerOverlay.css'
 
 const YOUTUBE_ORIGIN = 'https://www.youtube.com'
@@ -7,31 +8,30 @@ const YOUTUBE_ORIGIN = 'https://www.youtube.com'
 const CardTrailerOverlay = ({ show, trailerUrl, title }) => {
   const [isMuted, setIsMuted] = useState(true)
   const iframeRef = useRef(null)
+  const { t } = useTranslation()
 
-  // URL'ye enablejsapi=1 ekle
   const videoSrc = trailerUrl ? `${trailerUrl}${trailerUrl.includes('?') ? '&' : '?'}enablejsapi=1` : ''
 
   const toggleMute = (e) => {
     e.preventDefault()
     e.stopPropagation()
-    
+
     if (!iframeRef.current) return
 
     try {
       const newMuted = !isMuted
       const command = newMuted ? 'mute' : 'unMute'
-      
+
       iframeRef.current.contentWindow.postMessage(
         JSON.stringify({ event: 'command', func: command, args: '' }),
         YOUTUBE_ORIGIN
       )
       setIsMuted(newMuted)
     } catch {
-      // Sessizce geç
+      // Ignore cross-origin messaging errors
     }
   }
 
-  // Hover bitince resetle
   useEffect(() => {
     return () => setIsMuted(true)
   }, [])
@@ -44,15 +44,17 @@ const CardTrailerOverlay = ({ show, trailerUrl, title }) => {
         ref={iframeRef}
         src={videoSrc}
         title={title}
-        frameBorder="0"
-        allow="autoplay; encrypted-media; picture-in-picture"
+        frameBorder='0'
+        allow='autoplay; encrypted-media; picture-in-picture'
         allowFullScreen
       />
-      <button 
-        className='card-trailer__volume' 
+      <button
+        type='button'
+        className='card-trailer__volume'
         onClick={toggleMute}
         onMouseEnter={(e) => e.stopPropagation()}
-        title={isMuted ? 'Sesi Aç' : 'Sesi Kapat'}
+        title={isMuted ? t('card.unmute') : t('card.mute')}
+        aria-label={isMuted ? t('card.unmute') : t('card.mute')}
       >
         {isMuted ? <MdVolumeOff /> : <MdVolumeUp />}
       </button>

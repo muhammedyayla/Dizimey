@@ -5,14 +5,16 @@ import { MdClose, MdEmail, MdLock, MdPerson } from 'react-icons/md'
 import axios from 'axios'
 import { API_BASE_URL } from '../../services/backendApi'
 import { setAuthSession } from '../../redux/slices/authSlice'
+import useTranslation from '../../hooks/useTranslation'
 
 const AuthModal = ({ open, onClose }) => {
   const dispatch = useDispatch()
+  const { t } = useTranslation()
   const [isLogin, setIsLogin] = useState(true)
   const [formData, setFormData] = useState({
     username: '',
     email: '',
-    password: ''
+    password: '',
   })
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
@@ -25,7 +27,7 @@ const AuthModal = ({ open, onClose }) => {
   const handleChange = (e) => {
     setFormData({
       ...formData,
-      [e.target.name]: e.target.value
+      [e.target.name]: e.target.value,
     })
     setError('')
   }
@@ -37,10 +39,9 @@ const AuthModal = ({ open, onClose }) => {
 
     try {
       if (isLogin) {
-        // Login
         const res = await axios.post(`${API_BASE_URL}/auth/login`, {
           username: formData.username,
-          password: formData.password
+          password: formData.password,
         })
         if (res.data.success) {
           dispatch(setAuthSession({ user: res.data.user, token: res.data.token }))
@@ -48,11 +49,10 @@ const AuthModal = ({ open, onClose }) => {
           onClose()
         }
       } else {
-        // Signup
         const res = await axios.post(`${API_BASE_URL}/auth/signup`, {
           username: formData.username,
           email: formData.email,
-          password: formData.password
+          password: formData.password,
         })
         if (res.data.success) {
           dispatch(setAuthSession({ user: res.data.user, token: res.data.token }))
@@ -61,7 +61,7 @@ const AuthModal = ({ open, onClose }) => {
         }
       }
     } catch (err) {
-      setError(err.response?.data?.message || 'Bir hata oluştu. Lütfen tekrar deneyin.')
+      setError(err.response?.data?.message || t('auth.genericError'))
     } finally {
       setLoading(false)
     }
@@ -73,19 +73,13 @@ const AuthModal = ({ open, onClose }) => {
     <div className='auth-modal'>
       <div className='auth-modal__backdrop' onClick={onClose} />
       <div className='auth-modal__content'>
-        <button className='auth-modal__close' onClick={onClose} aria-label='Kapat'>
+        <button type='button' className='auth-modal__close' onClick={onClose} aria-label={t('player.close')}>
           <MdClose />
         </button>
 
         <div className='auth-modal__header'>
-          <h2>
-            {isLogin ? 'Giriş Yap' : 'Kayıt Ol'}
-          </h2>
-          <p>
-            {isLogin
-              ? 'Hesabınıza giriş yapın'
-              : 'Yeni hesap oluşturun'}
-          </p>
+          <h2>{isLogin ? t('auth.loginTitle') : t('auth.signupTitle')}</h2>
+          <p>{isLogin ? t('auth.loginSub') : t('auth.signupSub')}</p>
         </div>
 
         <form className='auth-modal__form' onSubmit={handleSubmit}>
@@ -94,7 +88,7 @@ const AuthModal = ({ open, onClose }) => {
             <input
               type='text'
               name='username'
-              placeholder='Kullanıcı Adı'
+              placeholder={t('auth.username')}
               value={formData.username}
               onChange={handleChange}
               required
@@ -107,7 +101,7 @@ const AuthModal = ({ open, onClose }) => {
               <input
                 type='email'
                 name='email'
-                placeholder='E-posta'
+                placeholder={t('auth.email')}
                 value={formData.email}
                 onChange={handleChange}
                 required
@@ -120,7 +114,7 @@ const AuthModal = ({ open, onClose }) => {
             <input
               type='password'
               name='password'
-              placeholder='Şifre'
+              placeholder={t('auth.password')}
               value={formData.password}
               onChange={handleChange}
               required
@@ -131,11 +125,7 @@ const AuthModal = ({ open, onClose }) => {
           {error && <div className='auth-modal__error'>{error}</div>}
 
           <button type='submit' className='auth-modal__submit' disabled={loading}>
-            {loading 
-              ? 'Yükleniyor...'
-              : isLogin
-                ? 'Giriş Yap'
-                : 'Kaydol'}
+            {loading ? t('auth.loading') : isLogin ? t('auth.loginTitle') : t('auth.signupBtn')}
           </button>
         </form>
         <div className='auth-modal__footer'>
@@ -148,7 +138,7 @@ const AuthModal = ({ open, onClose }) => {
               setFormData({ username: '', email: '', password: '' })
             }}
           >
-            {isLogin ? 'Hesabınız yok mu? Kayıt olun' : 'Zaten hesabınız var mı? Giriş yapın'}
+            {isLogin ? t('auth.toSignup') : t('auth.toLogin')}
           </button>
         </div>
       </div>

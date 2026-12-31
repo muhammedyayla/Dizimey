@@ -1,9 +1,5 @@
-import React from 'react'
-
 const Loading = () => {
-  return (
-    <div>Loading... 🌀</div>
-  )
+  return <div className='dzm-loading-inline'>Loading...</div>
 }
 
 export default Loading

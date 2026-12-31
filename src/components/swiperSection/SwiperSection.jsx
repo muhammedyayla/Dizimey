@@ -1,15 +1,28 @@
 import React, { useRef, useEffect, useState } from 'react'
 import { Swiper, SwiperSlide } from 'swiper/react'
-import { Navigation } from 'swiper/modules'
+import { Navigation, FreeMode } from 'swiper/modules'
 import { MdChevronLeft, MdChevronRight } from 'react-icons/md'
+import useTranslation from '../../hooks/useTranslation'
 import 'swiper/css'
 import 'swiper/css/navigation'
+import 'swiper/css/free-mode'
 import './SwiperSection.css'
 
-const SwiperSection = ({ title, titleBig, titleSmall, children, headerRight, slidesPerView = 'auto', spaceBetween = 16 }) => {
+const SwiperSection = ({
+  id,
+  title,
+  subtitle,
+  titleBig,
+  titleSmall,
+  children,
+  headerRight,
+  slidesPerView = 'auto',
+  spaceBetween = 18,
+}) => {
   const [swiper, setSwiper] = useState(null)
   const prevRef = useRef(null)
   const nextRef = useRef(null)
+  const { t } = useTranslation()
 
   useEffect(() => {
     if (swiper && prevRef.current && nextRef.current) {
@@ -21,38 +34,59 @@ const SwiperSection = ({ title, titleBig, titleSmall, children, headerRight, sli
   }, [swiper])
 
   return (
-    <section className='swiper-section'>
+    <section id={id} className='swiper-section dzm-reveal'>
       <div className={`swiper-section__header ${titleBig && titleSmall ? 'swiper-section__header--top10' : ''}`}>
         <div className='swiper-section__header-content'>
           {titleBig && titleSmall ? (
             <div className='swiper-section__titles-group'>
-              <h1 className='swiper-section__title-big'>{titleBig}</h1>
-              <h3 className='swiper-section__title-small'>{titleSmall}</h3>
+              <span className='swiper-section__title-big'>{titleBig}</span>
+              <h2 className='swiper-section__title-small'>{titleSmall}</h2>
             </div>
           ) : (
-            <h3>{title}</h3>
+            <div className='swiper-section__title-wrap'>
+              <h2>{title}</h2>
+              {subtitle && <p className='swiper-section__subtitle'>{subtitle}</p>}
+            </div>
           )}
           {headerRight && <div className='swiper-section__header-right'>{headerRight}</div>}
         </div>
       </div>
+
       <div className='swiper-section__container'>
-        <button ref={prevRef} className='swiper-section__nav-btn swiper-section__nav-btn--prev' aria-label='Önceki'>
+        <button
+          type='button'
+          ref={prevRef}
+          className='swiper-section__nav-btn swiper-section__nav-btn--prev'
+          aria-label={t('hero.prev')}
+        >
           <MdChevronLeft />
         </button>
+
         <Swiper
-          modules={[Navigation]}
+          modules={[Navigation, FreeMode]}
+          freeMode={{ enabled: true, momentumRatio: 0.72, momentumBounce: false }}
+          grabCursor
           spaceBetween={spaceBetween}
           slidesPerView={slidesPerView}
           onSwiper={setSwiper}
           className='swiper-section__swiper'
         >
-          {React.Children.map(children, (child, index) => (
-            <SwiperSlide key={index} className='swiper-section__slide'>
-              {child}
-            </SwiperSlide>
-          ))}
+          {React.Children.map(children, (child, index) => {
+            if (!child) return null
+            return (
+              <SwiperSlide key={child.key ?? index} className='swiper-section__slide'>
+                {child}
+              </SwiperSlide>
+            )
+          })}
         </Swiper>
-        <button ref={nextRef} className='swiper-section__nav-btn swiper-section__nav-btn--next' aria-label='Sonraki'>
+
+        <button
+          type='button'
+          ref={nextRef}
+          className='swiper-section__nav-btn swiper-section__nav-btn--next'
+          aria-label={t('hero.next')}
+        >
           <MdChevronRight />
         </button>
       </div>
@@ -61,4 +95,3 @@ const SwiperSection = ({ title, titleBig, titleSmall, children, headerRight, sli
 }
 
 export default SwiperSection
-

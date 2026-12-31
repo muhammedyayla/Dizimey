@@ -1,0 +1,127 @@
+.drag-dock {
+    position: fixed;
+    left: 50%;
+    bottom: 24px;
+    transform: translateX(-50%);
+    z-index: 1200;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    width: min(640px, calc(100vw - 32px));
+    animation: dragDockSlideUp 260ms var(--ease-cinema) both;
+}
+
+@keyframes dragDockSlideUp {
+    from {
+        opacity: 0;
+        transform: translate(-50%, 34px) scale(0.96);
+    }
+    to {
+        opacity: 1;
+        transform: translate(-50%, 0) scale(1);
+    }
+}
+
+.drag-dock__pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 14px;
+    border-radius: 999px;
+    background: rgba(14, 15, 22, 0.92);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    backdrop-filter: blur(14px);
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--color-text-secondary);
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.drag-dock__zones {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    padding: 12px;
+    border-radius: 20px;
+    background: rgba(14, 16, 24, 0.9);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    backdrop-filter: blur(22px);
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.75);
+}
+
+.drag-dock__zone {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 16px 18px;
+    border-radius: 14px;
+    border: 2px dashed rgba(255, 255, 255, 0.18);
+    background: rgba(255, 255, 255, 0.03);
+    transition: transform 200ms var(--ease-cinema), border-color 200ms ease, background-color 200ms ease;
+}
+
+.drag-dock__zone.is-over {
+    transform: scale(1.03);
+    border-color: var(--color-primary);
+    border-style: solid;
+    background: rgba(229, 9, 20, 0.18);
+}
+
+.drag-dock__zone--party.is-over {
+    border-color: var(--color-gold);
+    background: rgba(245, 197, 24, 0.16);
+}
+
+.drag-dock__icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.08);
+    display: grid;
+    place-items: center;
+    font-size: 1.45rem;
+    color: var(--color-text);
+    flex-shrink: 0;
+}
+
+.drag-dock__zone.is-over .drag-dock__icon {
+    background: var(--color-primary);
+    color: #fff;
+}
+
+.drag-dock__zone--party.is-over .drag-dock__icon {
+    background: var(--color-gold);
+    color: #0b0c10;
+}
+
+.drag-dock__copy {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.drag-dock__copy strong {
+    font-size: 0.92rem;
+    font-weight: 700;
+    color: var(--color-text);
+}
+
+.drag-dock__copy span {
+    font-size: 0.76rem;
+    color: var(--color-muted);
+}
+
+@media (max-width: 640px) {
+    .drag-dock {
+        bottom: 76px;
+    }
+    .drag-dock__zones {
+        grid-template-columns: 1fr;
+    }
+}

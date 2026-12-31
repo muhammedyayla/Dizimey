@@ -1,19 +1,18 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import './Search.css'
-import axios from 'axios'
 import { useSearchParams } from 'react-router-dom'
 import MovieCard from '../../components/movieCard/movieCard'
 import Loading from '../../components/Loading/Loading'
-import { API_KEY } from '../../constants/api'
+import { fetchTmdbListWithOriginalPosters } from '../../services/tmdbService'
+import useTranslation from '../../hooks/useTranslation'
 
-const LANGUAGE_TR = 'tr-TR'
-const LANGUAGE_EN = 'en-US'
 const MAX_RESULTS_PER_PAGE = 20
 
 const Search = () => {
   const [searchParams, setSearchParams] = useSearchParams()
+  const { tmdbLang, t } = useTranslation()
   const query = searchParams.get('q')?.trim() || ''
-  const currentPage = Number(searchParams.get('page') || 1)
+  const currentPage = Math.max(1, Number(searchParams.get('page') || 1))
 
   const [results, setResults] = useState([])
   const [totalPages, setTotalPages] = useState(0)
@@ -21,6 +20,7 @@ const Search = () => {
   const [error, setError] = useState(null)
 
   useEffect(() => {
+    let cancelled = false
     const fetchResults = async () => {
       if (!query) {
         setResults([])
@@ -31,64 +31,44 @@ const Search = () => {
       setLoading(true)
       setError(null)
       try {
-        const [trRes, enRes] = await Promise.all([
-          axios.get('https://api.themoviedb.org/3/search/multi', {
-            params: {
-              api_key: API_KEY,
-              language: LANGUAGE_TR,
-              query,
-              include_adult: false,
-              page: currentPage,
-            },
-          }),
-          axios.get('https://api.themoviedb.org/3/search/multi', {
-            params: {
-              api_key: API_KEY,
-              language: LANGUAGE_EN,
-              query,
-              include_adult: false,
-              page: currentPage,
-            },
-          })
-        ])
-
-        const trFiltered = (trRes.data.results || []).filter((item) =>
-          ['movie', 'tv'].includes(item.media_type)
-        )
-        const enFiltered = (enRes.data.results || []).filter((item) =>
-          ['movie', 'tv'].includes(item.media_type)
-        )
-
-        const enMap = new Map(enFiltered.map(m => [`${m.media_type}-${m.id}`, m]))
-        const merged = trFiltered.map(trItem => {
-          const enItem = enMap.get(`${trItem.media_type}-${trItem.id}`)
-          return {
-            ...trItem,
-            title: enItem?.title || trItem.title,
-            name: enItem?.name || trItem.name,
-            original_title: enItem?.original_title || trItem.original_title,
-            original_name: enItem?.original_name || trItem.original_name
-          }
+        const data = await fetchTmdbListWithOriginalPosters('https://api.themoviedb.org/3/search/multi', {
+          tmdbLang,
+          params: {
+            query,
+            include_adult: false,
+            page: currentPage,
+          },
         })
 
-        setResults(merged)
-        setTotalPages(Math.min(trRes.data.total_pages, 50))
+        if (cancelled) return
+        const filtered = (data.results || []).filter((item) =>
+          ['movie', 'tv'].includes(item.media_type)
+        )
+
+        setResults(filtered)
+        setTotalPages(Math.min(Number(data.total_pages) || 1, 50))
       } catch (err) {
-        setError('Arama yapılırken bir hata oluştu.')
-        console.error(err)
+        if (!cancelled) {
+          setError(t('search.error'))
+          console.error(err)
+        }
       } finally {
-        setLoading(false)
+        if (!cancelled) setLoading(false)
       }
     }
 
     fetchResults()
-  }, [query, currentPage])
+    return () => {
+      cancelled = true
+    }
+  }, [query, currentPage, tmdbLang, t])
 
   const handlePageChange = (page) => {
     const safePage = Math.min(Math.max(page, 1), totalPages || 1)
     const nextParams = new URLSearchParams(searchParams)
-    nextParams.set('page', safePage)
+    nextParams.set('page', String(safePage))
     setSearchParams(nextParams)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
   const paginatedResults = useMemo(() => results.slice(0, MAX_RESULTS_PER_PAGE), [results])
@@ -96,8 +76,8 @@ const Search = () => {
   return (
     <div className='search-page'>
       <div className='search-page__header'>
-        {query ? <h1>&ldquo;{query}&rdquo; araması</h1> : <h1>Bir içerik arayın</h1>}
-        <p>Sonuçlar Türkçe açıklamalarla, İngilizce başlıklarla listelenir.</p>
+        {query ? <h1>{t('search.pageTitle', { query })}</h1> : <h1>{t('search.pageEmpty')}</h1>}
+        <p>{t('search.pageSubtitle')}</p>
       </div>
 
       {loading && (
@@ -109,14 +89,14 @@ const Search = () => {
       {!loading && error && <div className='search-page__state'>{error}</div>}
 
       {!loading && !error && query && paginatedResults.length === 0 && (
-        <div className='search-page__state'>Sonuç bulunamadı.</div>
+        <div className='search-page__state'>{t('search.noResults', { query })}</div>
       )}
 
       {!loading && paginatedResults.length > 0 && (
         <>
           <div className='search-grid'>
             {paginatedResults.map((item) => (
-              <MovieCard key={`${item.media_type}-${item.id}-${item.poster_path}`} movie={item} />
+              <MovieCard key={`${item.media_type}-${item.id}`} movie={item} />
             ))}
           </div>
           <div className='search-pagination'>
@@ -125,17 +105,15 @@ const Search = () => {
               onClick={() => handlePageChange(currentPage - 1)}
               disabled={currentPage <= 1}
             >
-              Önceki
+              {t('genrePage.prevPage')}
             </button>
-            <span>
-              Sayfa {currentPage} / {totalPages || 1}
-            </span>
+            <span>{t('search.pageIndicator', { page: currentPage, total: totalPages || 1 })}</span>
             <button
               type='button'
               onClick={() => handlePageChange(currentPage + 1)}
               disabled={totalPages === 0 || currentPage >= totalPages}
             >
-              Sonraki
+              {t('genrePage.nextPage')}
             </button>
           </div>
         </>
@@ -145,4 +123,3 @@ const Search = () => {
 }
 
 export default Search
-

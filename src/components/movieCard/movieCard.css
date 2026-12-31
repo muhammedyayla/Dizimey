@@ -1,115 +1,230 @@
 .movie-card {
-    width: 14.5rem;
+    width: 210px;
     display: flex;
     flex-direction: column;
-    gap: 12px;
-    transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
     flex-shrink: 0;
+    position: relative;
+    transition: transform 320ms var(--ease-cinema), opacity 220ms ease;
+    cursor: grab;
+    will-change: transform;
+}
+
+.movie-card:active {
+    cursor: grabbing;
+}
+
+.movie-card.is-dragging {
+    opacity: 0.45;
+    transform: scale(0.95);
 }
 
 .movie-card:hover {
-    transform: translateY(-8px) scale(1.02);
-    z-index: 10;
+    transform: translateY(-8px) scale(1.03);
+    z-index: 15;
 }
 
 .movie-card__media {
     position: relative;
     width: 100%;
     aspect-ratio: 2 / 3;
-    border-radius: 12px;
+    border-radius: 14px;
     overflow: hidden;
-    background-color: #1a1a1f;
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+    background-color: var(--color-panel);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: var(--shadow-card);
+    transition: border-color 260ms ease, box-shadow 260ms ease;
+}
+
+.movie-card:hover .movie-card__media {
+    border-color: rgba(255, 255, 255, 0.24);
+    box-shadow: 0 22px 46px rgba(0, 0, 0, 0.65);
 }
 
 .movie-card__media img {
     width: 100%;
     height: 100%;
     object-fit: cover;
+    object-position: center top;
     display: block;
-    transition: opacity 0.4s ease;
+    transition: opacity 380ms ease, transform 520ms var(--ease-cinema);
+}
+
+.movie-card:hover .movie-card__media img {
+    transform: scale(1.04);
 }
 
 .movie-card__media img.hidden {
     opacity: 0;
 }
 
-.movie-card__video {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    z-index: 1;
-    background: #000;
-}
-
-.movie-card__video iframe {
-    width: 100%;
-    height: 100%;
-    border: none;
-    pointer-events: none;
-    /* Interact with card, not iframe */
-    transform: scale(1.5);
-    /* Zoom in to hide YouTube UI */
-}
-
-/* Badges */
 .movie-card__badge {
     position: absolute;
-    top: 12px;
-    z-index: 5;
-    padding: 4px 10px;
-    border-radius: 10px;
+    top: 10px;
+    z-index: 6;
+    padding: 4px 9px;
+    border-radius: 8px;
     font-size: 0.62rem;
     font-weight: 800;
-    letter-spacing: 0.05em;
-    backdrop-filter: blur(8px);
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    transition: opacity 0.3s ease;
+    letter-spacing: 0.06em;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    transition: opacity 220ms ease, transform 220ms ease;
 }
 
 .movie-card__badge--type {
-    left: 12px;
-    background: #ea2a33d9;
+    left: 10px;
+    background: rgba(229, 9, 20, 0.88);
     color: #fff;
 }
 
 .movie-card__badge--rating {
-    right: 12px;
-    background: rgba(0, 0, 0, 0.6);
-    color: #ffcb39;
-    display: flex;
+    right: 10px;
+    background: rgba(8, 9, 13, 0.72);
+    color: var(--color-gold);
+    display: inline-flex;
     align-items: center;
     gap: 4px;
 }
 
 .movie-card:hover .movie-card__badge {
     opacity: 0;
-    visibility: hidden;
+    transform: translateY(-4px);
     pointer-events: none;
+}
+
+.movie-card__scrim {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, transparent 42%, rgba(8, 9, 13, 0.94) 100%);
+    opacity: 0;
+    transition: opacity 260ms ease;
+    pointer-events: none;
+    z-index: 4;
+}
+
+.movie-card:hover .movie-card__scrim {
+    opacity: 1;
+}
+
+.movie-card__hover-bar {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    z-index: 8;
+    opacity: 0;
+    transform: translateY(10px);
+    transition: opacity 240ms ease, transform 260ms var(--ease-cinema);
+}
+
+.movie-card:hover .movie-card__hover-bar {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+.movie-card__hover-meta {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.movie-card__hover-title {
+    font-size: 0.84rem;
+    font-weight: 700;
+    color: #fff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.movie-card__hover-year {
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--color-muted);
+    flex-shrink: 0;
+}
+
+.movie-card__quick-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.movie-card__action-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    background: rgba(18, 20, 30, 0.85);
+    color: #fff;
+    display: grid;
+    place-items: center;
+    font-size: 1.08rem;
+    cursor: pointer;
+    transition: transform 180ms var(--ease-cinema), background-color 180ms ease, border-color 180ms ease;
+}
+
+.movie-card__action-btn:hover {
+    transform: scale(1.1);
+    background: rgba(255, 255, 255, 0.2);
+}
+
+.movie-card__action-btn--play {
+    background: var(--color-primary);
+    border-color: var(--color-primary);
+}
+
+.movie-card__action-btn--play:hover {
+    background: var(--color-primary-hover);
+}
+
+.movie-card__action-btn.is-saved {
+    background: rgba(34, 197, 94, 0.24);
+    border-color: rgba(34, 197, 94, 0.6);
+    color: #4ade80;
+}
+
+.movie-card__drag-cue {
+    margin-left: auto;
+    color: rgba(255, 255, 255, 0.52);
+    display: grid;
+    place-items: center;
+    font-size: 1.05rem;
 }
 
 .movie-card__placeholder {
     width: 100%;
     height: 100%;
-    background-color: rgba(255, 255, 255, 0.05);
+    background: linear-gradient(135deg, #161822, #0d0e14);
     display: grid;
     place-items: center;
-    font-size: 2rem;
-    color: rgba(255, 255, 255, 0.5);
+    font-size: 2.2rem;
+    font-weight: 800;
+    color: rgba(255, 255, 255, 0.32);
 }
-
 
 @media (max-width: 768px) {
     .movie-card {
-        width: 140px;
-        flex-shrink: 0;
-        overflow: hidden;
+        width: 148px;
+    }
+
+    .movie-card:hover {
+        transform: none;
     }
 
     .movie-card__media img {
         width: 100%;
-        height: auto;
+        height: 100%;
         object-fit: cover;
+    }
+
+    .movie-card__hover-bar {
+        display: none;
     }
 }

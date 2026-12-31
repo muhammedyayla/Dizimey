@@ -1,19 +1,21 @@
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit'
 import axios from 'axios'
 import { API_KEY, API_GENRE_URL } from '../../constants/api'
+import { getLanguageMeta } from '../../i18n/translations'
 
 const initialState = {
   genres: [],
+  loadedLang: null,
   status: 'idle',
   error: null,
 }
 
-const LANGUAGE_TR = 'tr-TR'
-
-export const getGenres = createAsyncThunk('genres', async (_, { rejectWithValue }) => {
+export const getGenres = createAsyncThunk('genres', async (langOverride, { getState, rejectWithValue }) => {
+  const code = langOverride || getState().language?.code || 'tr'
+  const { tmdbLang } = getLanguageMeta(code)
   try {
-    const res = await axios.get(`${API_GENRE_URL}?api_key=${API_KEY}&language=${LANGUAGE_TR}`)
-    return res.data.genres || []
+    const res = await axios.get(`${API_GENRE_URL}?api_key=${API_KEY}&language=${tmdbLang}`)
+    return { genres: res.data.genres || [], lang: code }
   } catch (error) {
     return rejectWithValue(error?.response?.data?.status_message || 'Tür listesi yüklenemedi')
   }
@@ -30,7 +32,8 @@ export const genreSlice = createSlice({
         state.error = null
       })
       .addCase(getGenres.fulfilled, (state, action) => {
-        state.genres = action.payload
+        state.genres = action.payload.genres
+        state.loadedLang = action.payload.lang
         state.status = 'succeeded'
         state.error = null
       })

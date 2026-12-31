@@ -26,8 +26,12 @@
 
 .search-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-    gap: 20px;
+    grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+    gap: 24px 18px;
+}
+
+.search-grid .movie-card {
+    width: 100%;
 }
 
 .search-pagination {

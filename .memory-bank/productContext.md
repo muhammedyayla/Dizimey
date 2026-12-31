@@ -3,56 +3,39 @@
 ## 1. Uygulama Ekranları ve Sayfalar
 
 ### A. Ana Sayfa (`/` — `src/Pages/Home/Home.jsx`)
-- **Hata Durumu Banner'ı:** `movieList` ve `trending` boşken TMDB hatası oluşursa "Tekrar Dene" butonlu uyarı kutusu gösterilir.
-- **Hero Slider (`HeroSwiper`):** Haftalık trendlerin ilk 10 içeriğini 4 sn otomatik geçişli fade slider'da gösterir; her slide'da TMDB logo (yoksa başlık), açıklama, en fazla 3 tür/yıl/puan bilgisi, sağ poster, "Oynat" (doğrudan `PlayerModal`) ve "Daha Fazla Bilgi" (`/movie/:id` veya `/tv/:id`) butonları bulunur.
-- **Continue Watching:** `watchProgress.entries` doluysa görünür; ilerleme çubuklu kartlara tıklandığında ilgili film/bölüm kaldığı saniyeden `PlayerModal` içinde açılır; `×` butonu kaydı siler (girişliyse `/api/watch-progress` üzerinden de silinir).
-- **Watchlist:** `favorite.movies` doluysa yatay şerit olarak görünür; karta tıklandığında doğrudan `PlayerModal` açılır, `×` butonu listeden çıkarır.
-- **TOP 10 CONTENT TODAY (`TopRankCard`):** `movieList.slice(0, 10)` numaralandırılmış (1–10) büyük kartlar, puan rozeti ve hover'da başlık/tür/yıl bilgisi.
-- **Bu Haftanın Trend Olanları (`MovieCard`):** `movieList.slice(10, 16)` kartları (hover'da fragman önizlemeli).
-- **En Yüksek Puanlılar (`Tabs` + `MovieCard`):** "Filmler" ve "Diziler" sekmeleri arasında geçiş (ilk 20 içerik).
-- **Yayın Platformları (`WatchProviders`):** TMDB `TR` bölgesinden filtrelenen platformlar (`Netflix` [varsayılan], `Amazon Prime Video`, `Disney Plus`, `Google Play Movies`, `HBO`). Seçilen platformun en popüler film ve dizilerini karıştırıp ilk 20 içeriği `ProviderContentCard` ile listeler.
-- **Türler (`Genres` + `MovieCard`):** TMDB film türleri (`Romantik` `10749` ve `Dram` `18` hariç); açılışta ilk tür otomatik seçilir ve altında o türe ait ilk 20 film listelenir.
+- **Hero Slider (`HeroSwiper`):** Haftalık trendlerin ilk 10 içeriği, orijinal dil posterleri, TMDB logoları, slayt ilerleme çubukları, "Oynat", "Daha Fazla Bilgi" ve doğrudan o içerikle lobi kuran **"Birlikte İzle"** butonu.
+- **Hızlı Tür Atlama Çubuğu:** Tüm TMDB türleri için yatay kaydırılabilir çipler (tıklanınca sayfadaki ilgili tür slider'ına yumuşak kayar).
+- **İzlemeye Devam Et (`Continue Watching`):** İlerleme çubuklu kartlar; tıklayınca engelsiz `PlayerModal` açılır.
+- **İzleme Listem (`Watchlist`):** Kartları sürükle-bırak ile doğrudan ana sayfadan yeniden sıralama + `/mylist` bağlantısı.
+- **Watch Together Vitrini:** Canlı aktif lobi sayısını gösteren ve `/watch-together` sayfasına yönlendiren sinematik kart.
+- **TOP 10, Haftanın Trendleri, En Yüksek Puanlılar (Film/Dizi) & Yayın Platformları (`WatchProviders`):** Orijinal afişlerle ve 2:3 oranında tutarlı kartlarla.
+- **Her Türün Kendi 20 Filmlik Slider'ı (`GenreSliderRow`):** Tüm TMDB film türleri için lazy-loaded yatay slider'lar; her slider'da 20 film kartının hemen ardından **"Daha Fazla Göster"** 21. kartı ve başlıkta **"Tümünü Gör →"** bağlantısı bulunur — her ikisi de `/genre/:genreId` sayfasına gider.
 
-### B. Film Detay Sayfası (`/movie/:id` — `src/Pages/MovieDetail/MovieDetail.jsx`)
-- **Hero:** YouTube fragmanı (otomatik sessiz döngü; yoksa TMDB backdrop), TMDB logo (veya başlık), özet, meta bilgileri (türler, yıl, yaş derecesi `13+`/`18+`, süre), "Oynat" ve "Listeme Ekle" / "Listemde" aksiyonları.
-- **İçerik Bölümü:** Konu Özeti, Oyuncu Kadrosu (ilk 6 oyuncu + karakter adı), yan panelde Yönetmen, Senarist, Diller ve 10 üzerinden Puan.
-- **Benzer İçerikler:** İlk 14 benzer film (`RecommendCard`, hover fragmanlı).
-- **Hata Fallback:** Film bilgisi yüklenemezse "Tekrar Dene" butonlu ekran gösterilir.
+### B. Tür Arşivi Sayfası (`/genre/:genreId` — `src/Pages/Genre/GenrePage.jsx`)
+- Türün lider filminden sinematik backdrop başlık, diğer türlere tek tıkla geçiş çubuğu, sıralama (`En Popüler`, `En Yüksek Puan`, `En Yeni`, `En Çok Oylanan`), yıl filtresi, 2:3 orijinal afişli grid ve URL'e bağlı çoklu sayfalama (1–50).
 
-### C. Dizi Detay Sayfası (`/tv/:id` — `src/Pages/SeriesDetail/SeriesDetail.jsx`)
-- **Hero:** Arka plan YouTube fragmanı (yoksa backdrop), TMDB logo, özet, tür etiketleri, "Oynat" (şu an sabit 1. Sezon 1. Bölüm açar) ve "Listeme Ekle" / "Listemde" butonları.
-- **Bölümler:** Sezon seçici (`<select>`), bölüm adı/özet arama kutusu, "Episodes" yan çekmece açma butonu ve bölüm kartları (thumbnail + oynat overlay + açıklama).
-- **Episode Picker Yan Çekmecesi:** Bölüm adı/numarası arama, sezon listesi görünümüne geçiş, global `Auto Next` anahtarı (`playerSlice.autoNext`), her bölümde `watchProgress` kaydına göre `WATCHING` rozeti ve kalan dakika gösterimi.
-- **Oyuncular & Benzer İçerikler:** İlk 6 oyuncu (yatay kart) ve "Bunları da Beğenebilirsiniz" bölümünde ilk 14 benzer dizi (`RecommendCard`).
-- **Hata Fallback:** Dizi bilgisi yüklenemezse "Tekrar Dene" butonlu ekran gösterilir.
+### C. Watch Together (`/watch-together` ve `/watch-together/:roomCode` — `src/Pages/WatchTogether/WatchTogether.jsx`)
+- **Lobi Merkezi (`/watch-together`):**
+  - *Lobi Oluştur:* Lobi adı, görünen ad, **isteğe bağlı şifre koruma**, özel lobi seçeneği ve TMDB canlı arama ile başlangıç film/dizisi (dizilerde sezon/bölüm) seçimi.
+  - *Kodla Katıl:* 6 karakterli lobi kodu (`DZM-XXXX`) + opsiyonel şifre girişi.
+  - *Aktif Lobiler:* Açık/şifreli rozeti, izleyici sayısı ve tek tıkla katılım (şifreli lobilerde şifre istemi modalı).
+- **Canlı Sinema Odası (`/watch-together/:roomCode`):**
+  - Üst çubukta davet linki kopyalama, **Sinema Modu** (ışıkları karartma), içerik değiştirme (host) ve lobi kapatma/ayrılma.
+  - **Sol Sütun:** Engelsiz 16:9 VidGold oynatıcı + oynatıcının altında Host Kontrol Çubuğu (`Herkeste Oynat`, `Herkeste Duraklat`, `-15s`, `+15s`, `Herkesi Senkronize Et`, dizilerde S/E geçişi). Host duraklattığında tüm izleyiciler aynı saniyede duraklar; devam ettiğinde tam konumdan sürer.
+  - **Sağ Sütun (3 Sekmeli Canlı Bar):**
+    1. *Sohbet:* Canlı mesajlaşma, sistem olayları, hızlı emoji tepki yağmuru (`🔥 😂 😱 😭 ❤️ 👏 🍿`) ve sohbet içi **Canlı Anket** oluşturma/oy verme.
+    2. *Sıra:* TMDB aramasıyla sıraya film/dizi ekleme ve host için **sürükle-bırak** sıra düzenleme + tek tıkla tüm odada başlatma.
+    3. *Kişiler:* Aktif izleyici listesi (host taç rozeti, çevrimiçi durum, davet linki).
 
-### D. Listem Sayfası (`/mylist` — `src/Pages/MyList/MyList.jsx`)
-- Kullanıcının (misafir veya girişli) favori film/dizilerini `MovieCard` + sağ üst `×` çıkarma butonu ile listeler.
-- `react-paginate` ile sayfa başına 10 öğelik sayfalama sunar.
+### D. Film & Dizi Detay (`/movie/:id`, `/tv/:id`)
+- YouTube arka plan fragmanı, TMDB logo, orijinal dil afişi, "Oynat" (`SeriesDetail`'de varsa son izlenen bölümden devam etme akıllı etiketi), "Listeme Ekle", **"Birlikte İzle"** butonu, tıklanabilir tür etiketleri (`/genre/:id`), oyuncu kadrosu, sezon/bölüm seçici + `episode-picker` ve 2:3 oranlı `RecommendCard` önerileri.
 
-### E. Arama Sayfası (`/search?q=...&page=...` — `src/Pages/Search/Search.jsx`)
-- URL sorgu parametreleriyle çalışan, sayfa başı 20 öğeli ve en fazla 50 sayfalık arama sonuç ekranı (TMDB TR + EN birleştirerek Türkçe açıklama ve İngilizce başlık gösterir).
-- Uygulama içindeki menülerden veya `SearchModal`'dan bu sayfaya doğrudan geçiş bağlantısı bulunmamaktadır.
+### E. Listem (`/mylist`) ve Arama (`/search`, `SearchModal`)
+- **`MyList`:** Sürükle-bırak sıralama (`#1`, `#2` sıra rozetleriyle), sayfa başı 15 öğe sayfalama ve boş liste yönlendirmesi.
+- **`SearchModal` (`Ctrl+K`):** 4 sekme (`Tümü`, `Filmler`, `Diziler`, `Animeler`), TMDB `person` filtresi, orijinal afişler ve "Tüm Sonuçları Gör" ile `/search` sayfasına geçiş.
 
-## 2. Global Navigasyon ve Modallar
-- **Navbar (`navbar.jsx`):** Sabit üst çubuk (50px üzeri scroll'da yarı saydam arka plan), Dizimey logosu/ana sayfa linki, arama modalı tetikleyici ve giriş durumuna göre avatar (`AuthModal`) veya `UserMenu`.
-- **UserMenu (`userMenu/UserMenu.jsx`):** Avatar/baş harf, kullanıcı adı ve e-posta gösterimi, çalışan `Listem` (`/mylist`) bağlantısı ve `HashRouter` uyumlu `Çıkış Yap` (ana sayfaya `replace: true` ile yönlendirir).
-- **AuthModal (`authModal/AuthModal.jsx`):** Giriş Yap (kullanıcı adı + şifre) ve Kayıt Ol (kullanıcı adı + e-posta + min 6 karakter şifre) formları; başarıda JWT oturumu başlatılır ve kullanıcı verileri backend'den senkronize edilir.
-- **SearchModal (`searchModal/SearchModal.jsx`):** ESC veya backdrop tıklamasıyla kapanır; 300 ms debounce ile `Movies & Series`, `Movies`, `Series`, `Animes` (tür `16`) sekmelerinde anlık arama yapar. Sonuç satırına tıklanınca akordeon açılır ve doğrudan `Play` (oynatıcı) veya `See More` (detay sayfası) aksiyonu sunulur.
-- **PlayerModal (`player/PlayerModal.jsx`):** Global video oynatıcı modalı; VidGold embed, 400 ms sonra tam ekran denemesi, mobil Safari uyumlu arka plan scroll kilidi, modal çevresinde sağ tık engelleme, `SET_TIME` ile kaldığı yerden devam etme ve dizilerde `autoNext`.
-- **Mobil Alt Çubuk & Çekmece (`MobileFooter`, `MobileDrawer`):** Mobil görünümde alt gezinme (`Home`, `Search`, `Menu`); çekmece içinde `Ana Sayfa`, `Watchlist` ve pasif `Watch Party (Yakında)` öğesi bulunur.
-- **Footer (`footer.jsx`):** İçerik barındırmama bilgilendirmesi ve `contact@dizimey.com` e-posta linki *(e-posta adresinin aktifliği **Doğrulanmalı**)*.
-
-## 3. Temel Kullanıcı Akışları
-1. **Keşif ve Fragman Önizleme:** Ana sayfada kaydırma -> kart üzerinde 500 ms bekleme -> YouTube sessiz fragman oynatma (ses aç/kapat ile) -> detaya geçiş.
-2. **İzleme ve Kaldığı Yerden Devam:** Detay sayfası, Hero, SearchModal veya Continue Watching üzerinden oynatıcıyı açma -> VidGold `PLAYER_EVENT` akışının kaydedilmesi -> tekrar açıldığında `SET_TIME` ile kaldığı saniyeye sarma.
-3. **Dizi Bölüm Geçişi:** `SeriesDetail` bölüm kartı veya `episode-picker` ile bölüm başlatma -> bölüm sonunda `autoNext` açıksa sezonun sonraki bölümüne otomatik geçiş.
-4. **Hesap ve Cihazlar Arası Senkronizasyon:** Giriş/kayıt sonrası watchlist ve izleme geçmişi sunucudan çekilir; değişiklikler PostgreSQL'e yazılır. Giriş yapmamış kullanıcılar tüm özellikleri tarayıcı `localStorage` üzerinden kullanmaya devam eder.
-
-## 4. Bilinen Ürün / UX Sınırları ve Tutarsızlıkları
-- **Karışık Arayüz Dili (TR/EN):** Aynı ekranlarda İngilizce ve Türkçe başlıklar bir arada kullanılıyor (`Continue Watching`, `Watchlist`, `TOP 10 CONTENT TODAY`, `Your Favorite Movies`, `Episodes`, `Auto Next`, `Search`, `Movies & Series` vs `Bu Haftanın Trend Olanları`, `En Yüksek Puanlılar`, `Listeme Ekle`, `Oynat`).
-- **Dizi Hero "Oynat" Davranışı:** `SeriesDetail.jsx` hero "Oynat" butonu kullanıcının izleme geçmişine bakmaksızın her zaman 1. Sezon 1. Bölümü başlatır.
-- **Pasif Tür Etiketleri:** `SeriesDetail` hero bölümündeki tür butonlarının (`genre-chip`) tıklama işlevi yoktur.
-- **Misafir -> Üye Veri Aktarımı Yok:** Giriş yapmadan önce `localStorage`'a eklenen watchlist ve izleme kayıtları giriş/kayıt anında hesaba otomatik birleştirilmez (çıkışta tekrar görünür).
-- **Kişi Sonuçları & Arama Sayfası:** `SearchModal` `multi` sekmesi TMDB `person` sonuçlarını filtrelemediği için kişi öğesine tıklanınca hatalı `/movie/:id` linki üretebilir; `/search` tam sayfa arama ekranına arayüzden doğrudan geçiş yoktur.
-- **Eksik Hesap/Sosyal Ekranlar:** Profil/ayar düzenleme, şifre sıfırlama ve `Watch Party` henüz geliştirilmemiştir.
+## 2. Global Navigasyon, Çoklu Dil ve Etkileşimler
+- **Top-Fixed Navbar:** Ekranın en üstünde sabit kalır; `Ana Sayfa`, `Listem` (sayı rozetli), `Birlikte İzle` (`CANLI`), **"Ne İzlesem?" Sinema Ruleti**, `Ara (⌘K)`, **7 Dilli Dil Seçici (`TR`, `EN`, `ES`, `FR`, `DE`, `RU`, `AR`)** ve `UserMenu` / `Giriş Yap` içerir.
+- **Küresel Sürükle-Bırak Yüzen Dock (`DragActionDock`):** Herhangi bir film/dizi kartı sürüklenmeye başlandığında ekranın altından açılır; kartı bırakarak anında Watchlist'e ekleyebilir veya o içerikle Watch Together lobisi başlatabilirsiniz.
+- **Bağımsız Oynatıcı (`PlayerModal`):** Film/dizi oynat butonuna basıldığında doğrudan ve engelsiz şekilde VidGold çerçevesinde açılır (önüne hiçbir katman eklenmez).
+- **Mobil Navigasyon:** `MobileFooter` (`Home`, `Search`, `Watch Together`, `Menu`) ve `MobileDrawer` (tüm bağlantılar aktif).

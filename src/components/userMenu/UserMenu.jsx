@@ -1,16 +1,18 @@
 import { useState, useEffect, useRef } from 'react'
 import { useDispatch } from 'react-redux'
 import { useNavigate } from 'react-router-dom'
-import { HOME, MY_LIST } from '../../constants/path'
+import { MdBookmarkBorder, MdGroups, MdLogout } from 'react-icons/md'
+import { HOME, MY_LIST, WATCH_TOGETHER } from '../../constants/path'
 import { clearAuthSession } from '../../redux/slices/authSlice'
+import useTranslation from '../../hooks/useTranslation'
 import './UserMenu.css'
-import { MdBookmarkBorder, MdLogout } from 'react-icons/md'
 
 const UserMenu = ({ user, onLogout }) => {
   const [isOpen, setIsOpen] = useState(false)
   const menuRef = useRef(null)
   const dispatch = useDispatch()
   const navigate = useNavigate()
+  const { t } = useTranslation()
 
   useEffect(() => {
     const handleClickOutside = (event) => {
@@ -43,9 +45,10 @@ const UserMenu = ({ user, onLogout }) => {
   return (
     <div className='user-menu' ref={menuRef}>
       <button
+        type='button'
         className='user-menu__trigger'
         onClick={() => setIsOpen(!isOpen)}
-        aria-label='Kullanıcı menüsü'
+        aria-label={t('nav.menu')}
       >
         {user.photo ? (
           <img src={user.photo} alt={user.username} className='user-menu__avatar' />
@@ -76,6 +79,7 @@ const UserMenu = ({ user, onLogout }) => {
           <div className='user-menu__divider' />
 
           <button
+            type='button'
             className='user-menu__item'
             onClick={() => {
               setIsOpen(false)
@@ -83,14 +87,26 @@ const UserMenu = ({ user, onLogout }) => {
             }}
           >
             <MdBookmarkBorder />
-            <span>Listem</span>
+            <span>{t('nav.myList')}</span>
+          </button>
+
+          <button
+            type='button'
+            className='user-menu__item'
+            onClick={() => {
+              setIsOpen(false)
+              navigate(WATCH_TOGETHER)
+            }}
+          >
+            <MdGroups />
+            <span>{t('nav.watchTogether')}</span>
           </button>
 
           <div className='user-menu__divider' />
 
-          <button className='user-menu__item user-menu__item--danger' onClick={handleLogout}>
+          <button type='button' className='user-menu__item user-menu__item--danger' onClick={handleLogout}>
             <MdLogout />
-            <span>Çıkış Yap</span>
+            <span>{t('auth.logout')}</span>
           </button>
         </div>
       )}
@@ -99,4 +115,3 @@ const UserMenu = ({ user, onLogout }) => {
 }
 
 export default UserMenu
-

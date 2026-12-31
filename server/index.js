@@ -1,4 +1,5 @@
 /* eslint-env node */
+import crypto from 'crypto'
 import express from 'express'
 import cors from 'cors'
 import pg from 'pg'
@@ -58,7 +59,6 @@ const allowedOrigins = new Set(
 
 const corsOptions = {
   origin: function (origin, callback) {
-    // Allow requests with no origin (like server-to-server or curl requests)
     if (!origin) return callback(null, true)
 
     const normalizedOrigin = normalizeOrigin(origin)
@@ -69,14 +69,14 @@ const corsOptions = {
     }
   },
   credentials: true,
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Room-Token'],
   optionsSuccessStatus: 200
 }
 app.use(cors(corsOptions))
-app.use(express.json({ limit: '100kb' }))
+app.use(express.json({ limit: '120kb' }))
 
-// Lightweight, serverless-compatible in-memory rate limiter for auth endpoints
-// (No background timers; bounded Map size to avoid memory growth in warm containers)
-const createAuthRateLimiter = ({
+// Lightweight, serverless-compatible in-memory rate limiter
+const createRateLimiter = ({
   windowMs = 15 * 60 * 1000,
   maxAttempts = 20,
   maxEntries = 1000
@@ -142,9 +142,14 @@ const createAuthRateLimiter = ({
   }
 }
 
-const authRateLimiter = createAuthRateLimiter({
+const authRateLimiter = createRateLimiter({
   windowMs: 15 * 60 * 1000,
   maxAttempts: 20
+})
+
+const roomWriteRateLimiter = createRateLimiter({
+  windowMs: 10 * 60 * 1000,
+  maxAttempts: 40
 })
 
 // PostgreSQL connection pool (optimized for Vercel serverless + Neon)
@@ -256,8 +261,34 @@ const verifyToken = (req, res, next) => {
   }
 }
 
+// Optional JWT middleware (used by Watch Together so both logged-in users and guests can participate)
+const optionalAuth = (req, res, next) => {
+  const authHeader = req.headers.authorization
+  const token = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : null
+  if (!token) {
+    req.user = null
+    return next()
+  }
+
+  try {
+    const decoded = jwt.verify(token, JWT_SECRET)
+    const sessionId = typeof decoded?.sessionId === 'string' ? decoded.sessionId.trim() : ''
+    if (decoded?.id && sessionId) {
+      req.user = {
+        id: decoded.id,
+        username: decoded.username,
+        sessionId
+      }
+    } else {
+      req.user = null
+    }
+  } catch {
+    req.user = null
+  }
+  return next()
+}
+
 // IDOR protection: user identity must come exclusively from the verified JWT.
-// Reject requests attempting to read/write another user's ID or session_id via body/query.
 const enforceOwnUserScope = (req, res, next) => {
   const sources = [req.query, req.body]
   const authUserId = String(req.user.id)
@@ -308,17 +339,129 @@ const parseFiniteNumber = (value, fallback = 0) => {
   return Number.isFinite(num) ? num : fallback
 }
 
+// Watch Together helpers
+const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+const AVATAR_PALETTE = ['#e50914', '#f59e0b', '#10b981', '#0ea5e9', '#f97316', '#ec4899', '#14b8a6']
+
+const generateRoomCode = () => {
+  const bytes = crypto.randomBytes(6)
+  let suffix = ''
+  for (let i = 0; i < 4; i += 1) {
+    suffix += ROOM_CODE_ALPHABET[bytes[i] % ROOM_CODE_ALPHABET.length]
+  }
+  return `DZM-${suffix}`
+}
+
+const normalizeRoomCode = (raw) =>
+  String(raw ?? '')
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9-]/g, '')
+    .slice(0, 16)
+
+const pickAvatarColor = (seed = '') => {
+  let hash = 0
+  for (let i = 0; i < seed.length; i += 1) {
+    hash = (hash * 31 + seed.charCodeAt(i)) >>> 0
+  }
+  return AVATAR_PALETTE[hash % AVATAR_PALETTE.length]
+}
+
+const sanitizeQueue = (rawQueue) => {
+  if (!Array.isArray(rawQueue)) return []
+  return rawQueue
+    .slice(0, 25)
+    .map((item) => {
+      const tmdbId = parsePositiveInt(item?.tmdbId ?? item?.tmdb_id ?? item?.id)
+      const mediaType = normalizeMediaType(item?.mediaType ?? item?.media_type) || 'movie'
+      const title = typeof item?.title === 'string' ? item.title.trim().slice(0, 200) : ''
+      if (!tmdbId || !title) return null
+      return {
+        uid: typeof item?.uid === 'string' && item.uid.trim() ? item.uid.trim().slice(0, 64) : uuidv4(),
+        tmdbId,
+        mediaType,
+        title,
+        posterPath: typeof item?.posterPath === 'string'
+          ? item.posterPath.trim().slice(0, 300)
+          : (typeof item?.poster_path === 'string' ? item.poster_path.trim().slice(0, 300) : null),
+        backdropPath: typeof item?.backdropPath === 'string'
+          ? item.backdropPath.trim().slice(0, 300)
+          : (typeof item?.backdrop_path === 'string' ? item.backdrop_path.trim().slice(0, 300) : null),
+        originalLanguage: typeof item?.originalLanguage === 'string'
+          ? item.originalLanguage.trim().slice(0, 16)
+          : (typeof item?.original_language === 'string' ? item.original_language.trim().slice(0, 16) : null),
+        season: mediaType === 'tv' ? (parsePositiveInt(item?.season) || 1) : 1,
+        episode: mediaType === 'tv' ? (parsePositiveInt(item?.episode) || 1) : 1
+      }
+    })
+    .filter(Boolean)
+}
+
+const formatPublicRoom = (row, activeCount = null) => ({
+  id: row.id,
+  code: row.code,
+  name: row.name,
+  hostUsername: row.host_username,
+  hasPassword: Boolean(row.password_hash),
+  isPrivate: Boolean(row.is_private),
+  tmdbId: row.tmdb_id,
+  mediaType: row.media_type,
+  title: row.title,
+  posterPath: row.poster_path,
+  backdropPath: row.backdrop_path,
+  originalLanguage: row.original_language,
+  seasonNumber: row.season_number,
+  episodeNumber: row.episode_number,
+  playbackState: row.playback_state,
+  playbackTime: Number(row.playback_time) || 0,
+  playbackUpdatedAt: row.playback_updated_at,
+  queue: Array.isArray(row.queue_json) ? row.queue_json : [],
+  isActive: Boolean(row.is_active),
+  participantCount: activeCount !== null ? Number(activeCount) : Number(row.participant_count || 0),
+  createdAt: row.created_at,
+  updatedAt: row.updated_at
+})
+
+const signRoomToken = ({ roomCode, participantKey, username, avatarColor, isHost }) =>
+  jwt.sign(
+    {
+      purpose: 'watch_room',
+      roomCode,
+      participantKey,
+      username,
+      avatarColor,
+      isHost: Boolean(isHost)
+    },
+    JWT_SECRET,
+    { expiresIn: '24h' }
+  )
+
+const readRoomToken = (req) => {
+  const token = req.headers['x-room-token']
+  if (!token || typeof token !== 'string') return null
+  try {
+    const decoded = jwt.verify(token.trim(), JWT_SECRET)
+    if (decoded?.purpose !== 'watch_room' || !decoded?.roomCode || !decoded?.participantKey) {
+      return null
+    }
+    return decoded
+  } catch {
+    return null
+  }
+}
+
 // Health check endpoint
 app.get('/api/health', async (req, res) => {
   try {
-    const pool = await connectDB()
-    if (!pool) {
+    const db = await connectDB()
+    if (!db) {
       return res.status(503).json({ status: 'error', message: 'Database not connected' })
     }
-    await pool.query('SELECT 1')
+    await db.query('SELECT 1')
     res.json({ status: 'ok', message: 'Server and database are running' })
   } catch (error) {
-    res.status(503).json({ status: 'error', message: error.message })
+    console.error('Health check failed:', error.message)
+    res.status(503).json({ status: 'error', message: 'Database health check failed' })
   }
 })
 
@@ -335,12 +478,12 @@ app.post('/api/auth/signup', authRateLimiter, async (req, res) => {
       return res.status(400).json({ success: false, message: 'Şifre en az 6 karakter olmalıdır' })
     }
 
-    const pool = await connectDB()
-    if (!pool) {
+    const db = await connectDB()
+    if (!db) {
       return res.status(503).json({ success: false, message: 'Veritabanı bağlantısı kurulamadı. Lütfen daha sonra tekrar deneyin.' })
     }
 
-    const checkUser = await pool.query(
+    const checkUser = await db.query(
       'SELECT * FROM users WHERE username = $1 OR email = $2',
       [username, email]
     )
@@ -352,7 +495,7 @@ app.post('/api/auth/signup', authRateLimiter, async (req, res) => {
     const hashedPassword = await bcrypt.hash(password, 10)
     const sessionId = uuidv4()
 
-    const result = await pool.query(
+    const result = await db.query(
       `INSERT INTO users (username, email, password, session_id, created_at)
        VALUES ($1, $2, $3, $4, NOW())
        RETURNING id, username, email, session_id, created_at`,
@@ -387,19 +530,18 @@ app.post('/api/auth/login', authRateLimiter, async (req, res) => {
       return res.status(400).json({ success: false, message: 'Kullanıcı adı ve şifre zorunludur' })
     }
 
-    const pool = await connectDB()
-    if (!pool) {
+    const db = await connectDB()
+    if (!db) {
       return res.status(503).json({ success: false, message: 'Veritabanı bağlantısı kurulamadı. Lütfen daha sonra tekrar deneyin.' })
     }
 
-    const result = await pool.query('SELECT * FROM users WHERE username = $1', [username])
+    const result = await db.query('SELECT * FROM users WHERE username = $1', [username])
 
     if (result.rows.length === 0) {
       return res.status(401).json({ success: false, message: 'Kullanıcı adı veya şifre hatalı' })
     }
 
     const user = result.rows[0]
-    // Guard against legacy OAuth-created accounts without a local password hash
     if (!user.password || typeof user.password !== 'string') {
       return res.status(401).json({
         success: false,
@@ -413,10 +555,9 @@ app.post('/api/auth/login', authRateLimiter, async (req, res) => {
       return res.status(401).json({ success: false, message: 'Kullanıcı adı veya şifre hatalı' })
     }
 
-    // Ensure session_id exists
     if (!user.session_id) {
       const sessionId = uuidv4()
-      await pool.query('UPDATE users SET session_id = $1 WHERE id = $2', [sessionId, user.id])
+      await db.query('UPDATE users SET session_id = $1 WHERE id = $2', [sessionId, user.id])
       user.session_id = sessionId
     }
 
@@ -447,12 +588,12 @@ app.post('/api/auth/logout', (req, res) => {
 // Get current user info
 app.get('/api/auth/me', verifyToken, async (req, res) => {
   try {
-    const pool = await connectDB()
-    if (!pool) {
+    const db = await connectDB()
+    if (!db) {
       return res.status(503).json({ success: false, message: 'Veritabanı bağlantısı kurulamadı' })
     }
 
-    const result = await pool.query(
+    const result = await db.query(
       'SELECT id, username, email, session_id, display_name, photo FROM users WHERE id = $1 AND session_id = $2',
       [req.user.id, req.user.sessionId]
     )
@@ -471,12 +612,12 @@ app.get('/api/auth/me', verifyToken, async (req, res) => {
 // Watchlist Routes
 app.get('/api/watchlist', verifyToken, enforceOwnUserScope, async (req, res) => {
   try {
-    const pool = await connectDB()
-    if (!pool) {
+    const db = await connectDB()
+    if (!db) {
       return res.status(503).json({ success: false, message: 'Veritabanı bağlantısı kurulamadı' })
     }
 
-    const result = await pool.query(
+    const result = await db.query(
       'SELECT * FROM watchlist WHERE session_id = $1 ORDER BY added_at DESC',
       [req.user.sessionId]
     )
@@ -504,12 +645,12 @@ app.post('/api/watchlist', verifyToken, enforceOwnUserScope, async (req, res) =>
         ? null
         : parseFiniteNumber(vote_average, null)
 
-    const pool = await connectDB()
-    if (!pool) {
+    const db = await connectDB()
+    if (!db) {
       return res.status(503).json({ success: false, message: 'Veritabanı bağlantısı kurulamadı' })
     }
 
-    const check = await pool.query(
+    const check = await db.query(
       'SELECT * FROM watchlist WHERE session_id = $1 AND tmdb_id = $2 AND media_type = $3',
       [req.user.sessionId, parsedTmdbId, normalizedMediaType]
     )
@@ -519,11 +660,12 @@ app.post('/api/watchlist', verifyToken, enforceOwnUserScope, async (req, res) =>
     }
 
     try {
-      const result = await pool.query(
-        `INSERT INTO watchlist (session_id, tmdb_id, media_type, title, poster_path, vote_average, added_at)
-         VALUES ($1, $2, $3, $4, $5, $6, NOW())
+      const result = await db.query(
+        `INSERT INTO watchlist (user_id, session_id, tmdb_id, media_type, title, poster_path, vote_average, added_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, NOW())
          RETURNING *`,
         [
+          req.user.id,
           req.user.sessionId,
           parsedTmdbId,
           normalizedMediaType,
@@ -535,9 +677,8 @@ app.post('/api/watchlist', verifyToken, enforceOwnUserScope, async (req, res) =>
 
       return res.json({ success: true, item: result.rows[0] })
     } catch (insertError) {
-      // Handle race-condition unique constraint violations idempotently
       if (insertError?.code === '23505') {
-        const existing = await pool.query(
+        const existing = await db.query(
           'SELECT * FROM watchlist WHERE session_id = $1 AND tmdb_id = $2 AND media_type = $3',
           [req.user.sessionId, parsedTmdbId, normalizedMediaType]
         )
@@ -560,12 +701,12 @@ app.delete('/api/watchlist/:tmdbId/:mediaType', verifyToken, enforceOwnUserScope
       return res.status(400).json({ success: false, message: 'Geçersiz içerik kimliği' })
     }
 
-    const pool = await connectDB()
-    if (!pool) {
+    const db = await connectDB()
+    if (!db) {
       return res.status(503).json({ success: false, message: 'Veritabanı bağlantısı kurulamadı' })
     }
 
-    await pool.query(
+    await db.query(
       'DELETE FROM watchlist WHERE session_id = $1 AND tmdb_id = $2 AND media_type = $3',
       [req.user.sessionId, parsedTmdbId, normalizedMediaType]
     )
@@ -580,12 +721,12 @@ app.delete('/api/watchlist/:tmdbId/:mediaType', verifyToken, enforceOwnUserScope
 // Watch Progress Routes
 app.get('/api/watch-progress', verifyToken, enforceOwnUserScope, async (req, res) => {
   try {
-    const pool = await connectDB()
-    if (!pool) {
+    const db = await connectDB()
+    if (!db) {
       return res.status(503).json({ success: false, message: 'Veritabanı bağlantısı kurulamadı' })
     }
 
-    const result = await pool.query(
+    const result = await db.query(
       `SELECT * FROM watch_progress 
        WHERE session_id = $1 
        ORDER BY last_watched DESC`,
@@ -641,18 +782,18 @@ app.post('/api/watch-progress', verifyToken, enforceOwnUserScope, async (req, re
       safeEpisodeNumber = parsedEpisode ?? -1
     }
 
-    const pool = await connectDB()
-    if (!pool) {
+    const db = await connectDB()
+    if (!db) {
       return res.status(503).json({ success: false, message: 'Veritabanı bağlantısı kurulamadı' })
     }
 
-    // Upsert using PostgreSQL ON CONFLICT
-    const result = await pool.query(
+    const result = await db.query(
       `INSERT INTO watch_progress 
-       (session_id, tmdb_id, media_type, title, poster_path, backdrop_path, progress_percent, "current_time", total_duration, season_number, episode_number, last_watched, updated_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NOW(), NOW())
+       (user_id, session_id, tmdb_id, media_type, title, poster_path, backdrop_path, progress_percent, "current_time", total_duration, season_number, episode_number, last_watched, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, NOW(), NOW())
        ON CONFLICT (session_id, tmdb_id, media_type, season_number, episode_number)
        DO UPDATE SET 
+         user_id = COALESCE(watch_progress.user_id, EXCLUDED.user_id),
          title = COALESCE(NULLIF(EXCLUDED.title, ''), watch_progress.title),
          poster_path = COALESCE(EXCLUDED.poster_path, watch_progress.poster_path),
          backdrop_path = COALESCE(EXCLUDED.backdrop_path, watch_progress.backdrop_path),
@@ -663,6 +804,7 @@ app.post('/api/watch-progress', verifyToken, enforceOwnUserScope, async (req, re
          updated_at = NOW()
        RETURNING *`,
       [
+        req.user.id,
         req.user.sessionId,
         parsedTmdbId,
         normalizedMediaType,
@@ -700,15 +842,15 @@ app.delete('/api/watch-progress/:tmdbId/:mediaType', verifyToken, enforceOwnUser
       ? parsePositiveInt(req.query.episode)
       : null
 
-    const pool = await connectDB()
-    if (!pool) {
+    const db = await connectDB()
+    if (!db) {
       return res.status(503).json({ success: false, message: 'Veritabanı bağlantısı kurulamadı' })
     }
 
     const targetSeason = normalizedMediaType === 'tv' && seasonNumber !== null ? seasonNumber : -1
     const targetEpisode = normalizedMediaType === 'tv' && episodeNumber !== null ? episodeNumber : -1
 
-    await pool.query(
+    await db.query(
       `DELETE FROM watch_progress
        WHERE session_id = $1
          AND tmdb_id = $2
@@ -722,6 +864,728 @@ app.delete('/api/watch-progress/:tmdbId/:mediaType', verifyToken, enforceOwnUser
   } catch (error) {
     console.error('Delete watch progress error:', error)
     res.status(500).json({ success: false, message: 'Sunucu hatası' })
+  }
+})
+
+// ============================================================================
+// WATCH TOGETHER ROUTES (Serverless + Neon PostgreSQL compatible real-time sync)
+// ============================================================================
+
+// List active public Watch Together lobbies
+app.get('/api/rooms', async (req, res) => {
+  try {
+    const db = await connectDB()
+    if (!db) {
+      return res.status(503).json({ success: false, message: 'Veritabanı bağlantısı kurulamadı' })
+    }
+
+    const result = await db.query(
+      `SELECT r.*,
+              COALESCE(p.active_count, 0) AS participant_count
+       FROM watch_rooms r
+       LEFT JOIN (
+         SELECT room_id, COUNT(*)::int AS active_count
+         FROM watch_room_participants
+         WHERE last_seen >= NOW() - INTERVAL '45 seconds'
+         GROUP BY room_id
+       ) p ON p.room_id = r.id
+       WHERE r.is_active = TRUE
+         AND r.is_private = FALSE
+         AND r.updated_at >= NOW() - INTERVAL '6 hours'
+       ORDER BY COALESCE(p.active_count, 0) DESC, r.updated_at DESC
+       LIMIT 30`
+    )
+
+    res.json({
+      success: true,
+      rooms: result.rows.map((row) => formatPublicRoom(row)),
+      serverNow: new Date().toISOString()
+    })
+  } catch (error) {
+    console.error('List rooms error:', error)
+    res.status(500).json({ success: false, message: 'Lobiler yüklenemedi' })
+  }
+})
+
+// Create a new Watch Together lobby (with optional password)
+app.post('/api/rooms', roomWriteRateLimiter, optionalAuth, async (req, res) => {
+  try {
+    const {
+      name,
+      password,
+      isPrivate = false,
+      tmdbId,
+      mediaType = 'movie',
+      title,
+      posterPath = null,
+      backdropPath = null,
+      originalLanguage = null,
+      seasonNumber = 1,
+      episodeNumber = 1,
+      username,
+      clientId,
+      queue = []
+    } = req.body || {}
+
+    const cleanName = typeof name === 'string' ? name.trim().slice(0, 120) : ''
+    const parsedTmdbId = parsePositiveInt(tmdbId)
+    const normalizedMediaType = normalizeMediaType(mediaType)
+    const cleanTitle = typeof title === 'string' ? title.trim().slice(0, 300) : ''
+
+    if (!cleanName || !parsedTmdbId || !normalizedMediaType || !cleanTitle) {
+      return res.status(400).json({ success: false, message: 'Lobi adı ve geçerli içerik seçimi zorunludur' })
+    }
+
+    const db = await connectDB()
+    if (!db) {
+      return res.status(503).json({ success: false, message: 'Veritabanı bağlantısı kurulamadı' })
+    }
+
+    const hostSessionId = req.user?.sessionId || (typeof clientId === 'string' && clientId.trim() ? clientId.trim().slice(0, 120) : uuidv4())
+    const hostUsername = (
+      req.user?.username ||
+      (typeof username === 'string' && username.trim() ? username.trim().slice(0, 60) : '') ||
+      'Host'
+    )
+    const avatarColor = pickAvatarColor(hostUsername)
+    const passwordHash = typeof password === 'string' && password.trim()
+      ? await bcrypt.hash(password.trim(), 10)
+      : null
+
+    const safeSeason = normalizedMediaType === 'tv' ? (parsePositiveInt(seasonNumber) || 1) : 1
+    const safeEpisode = normalizedMediaType === 'tv' ? (parsePositiveInt(episodeNumber) || 1) : 1
+    const safeQueue = sanitizeQueue(queue)
+
+    let createdRoom = null
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const code = generateRoomCode()
+      try {
+        const result = await db.query(
+          `INSERT INTO watch_rooms
+           (code, name, host_user_id, host_session_id, host_username, password_hash, is_private,
+            tmdb_id, media_type, title, poster_path, backdrop_path, original_language,
+            season_number, episode_number, playback_state, playback_time, playback_updated_at, queue_json, is_active, created_at, updated_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, 'playing', 0, NOW(), $16::jsonb, TRUE, NOW(), NOW())
+           RETURNING *`,
+          [
+            code,
+            cleanName,
+            req.user?.id || null,
+            hostSessionId,
+            hostUsername,
+            passwordHash,
+            Boolean(isPrivate),
+            parsedTmdbId,
+            normalizedMediaType,
+            cleanTitle,
+            typeof posterPath === 'string' && posterPath.trim() ? posterPath.trim().slice(0, 300) : null,
+            typeof backdropPath === 'string' && backdropPath.trim() ? backdropPath.trim().slice(0, 300) : null,
+            typeof originalLanguage === 'string' && originalLanguage.trim() ? originalLanguage.trim().slice(0, 16) : null,
+            safeSeason,
+            safeEpisode,
+            JSON.stringify(safeQueue)
+          ]
+        )
+        createdRoom = result.rows[0]
+        break
+      } catch (err) {
+        if (err?.code !== '23505') throw err
+      }
+    }
+
+    if (!createdRoom) {
+      return res.status(500).json({ success: false, message: 'Benzersiz lobi kodu oluşturulamadı' })
+    }
+
+    await db.query(
+      `INSERT INTO watch_room_participants (room_id, participant_key, username, avatar_color, is_host, last_seen, joined_at)
+       VALUES ($1, $2, $3, $4, TRUE, NOW(), NOW())
+       ON CONFLICT (room_id, participant_key)
+       DO UPDATE SET username = EXCLUDED.username, is_host = TRUE, last_seen = NOW()`,
+      [createdRoom.id, hostSessionId, hostUsername, avatarColor]
+    )
+
+    await db.query(
+      `INSERT INTO watch_room_messages (room_id, sender_key, sender_name, avatar_color, message_type, content, meta_json)
+       VALUES ($1, $2, $3, $4, 'system', $5, '{}'::jsonb)`,
+      [createdRoom.id, hostSessionId, hostUsername, avatarColor, `${hostUsername} • ${cleanTitle}`]
+    )
+
+    const roomToken = signRoomToken({
+      roomCode: createdRoom.code,
+      participantKey: hostSessionId,
+      username: hostUsername,
+      avatarColor,
+      isHost: true
+    })
+
+    res.json({
+      success: true,
+      room: formatPublicRoom(createdRoom, 1),
+      roomToken,
+      participant: {
+        participantKey: hostSessionId,
+        username: hostUsername,
+        avatarColor,
+        isHost: true
+      },
+      serverNow: new Date().toISOString()
+    })
+  } catch (error) {
+    console.error('Create room error:', error)
+    res.status(500).json({ success: false, message: 'Lobi oluşturulamadı' })
+  }
+})
+
+// Join an existing Watch Together lobby (verifies optional password)
+app.post('/api/rooms/:code/join', roomWriteRateLimiter, optionalAuth, async (req, res) => {
+  try {
+    const code = normalizeRoomCode(req.params.code)
+    if (!code) {
+      return res.status(400).json({ success: false, message: 'Geçersiz lobi kodu' })
+    }
+
+    const { password = '', username, clientId } = req.body || {}
+
+    const db = await connectDB()
+    if (!db) {
+      return res.status(503).json({ success: false, message: 'Veritabanı bağlantısı kurulamadı' })
+    }
+
+    const roomResult = await db.query(
+      'SELECT * FROM watch_rooms WHERE code = $1 AND is_active = TRUE',
+      [code]
+    )
+
+    if (roomResult.rows.length === 0) {
+      return res.status(404).json({ success: false, message: 'Lobi bulunamadı veya kapatılmış' })
+    }
+
+    const room = roomResult.rows[0]
+    const participantKey = req.user?.sessionId || (typeof clientId === 'string' && clientId.trim() ? clientId.trim().slice(0, 120) : uuidv4())
+    const isHost = String(room.host_session_id) === String(participantKey)
+
+    if (room.password_hash && !isHost) {
+      if (!password || typeof password !== 'string') {
+        return res.status(401).json({
+          success: false,
+          passwordRequired: true,
+          roomName: room.name,
+          message: 'Bu lobi şifre ile korunuyor'
+        })
+      }
+
+      const validPassword = await bcrypt.compare(password.trim(), room.password_hash)
+      if (!validPassword) {
+        return res.status(401).json({
+          success: false,
+          passwordRequired: true,
+          message: 'Lobi şifresi hatalı'
+        })
+      }
+    }
+
+    const displayName = (
+      req.user?.username ||
+      (typeof username === 'string' && username.trim() ? username.trim().slice(0, 60) : '') ||
+      `Misafir-${participantKey.slice(0, 4).toUpperCase()}`
+    )
+    const avatarColor = pickAvatarColor(displayName)
+
+    await db.query(
+      `INSERT INTO watch_room_participants (room_id, participant_key, username, avatar_color, is_host, last_seen, joined_at)
+       VALUES ($1, $2, $3, $4, $5, NOW(), NOW())
+       ON CONFLICT (room_id, participant_key)
+       DO UPDATE SET username = EXCLUDED.username, avatar_color = EXCLUDED.avatar_color, is_host = EXCLUDED.is_host, last_seen = NOW()`,
+      [room.id, participantKey, displayName, avatarColor, isHost]
+    )
+
+    await db.query('UPDATE watch_rooms SET updated_at = NOW() WHERE id = $1', [room.id])
+
+    if (!isHost) {
+      await db.query(
+        `INSERT INTO watch_room_messages (room_id, sender_key, sender_name, avatar_color, message_type, content, meta_json)
+         VALUES ($1, $2, $3, $4, 'system', $5, '{}'::jsonb)`,
+        [room.id, participantKey, displayName, avatarColor, `${displayName} +`]
+      )
+    }
+
+    const countRes = await db.query(
+      `SELECT COUNT(*)::int AS active_count
+       FROM watch_room_participants
+       WHERE room_id = $1 AND last_seen >= NOW() - INTERVAL '45 seconds'`,
+      [room.id]
+    )
+
+    const roomToken = signRoomToken({
+      roomCode: room.code,
+      participantKey,
+      username: displayName,
+      avatarColor,
+      isHost
+    })
+
+    res.json({
+      success: true,
+      room: formatPublicRoom(room, countRes.rows[0]?.active_count || 1),
+      roomToken,
+      participant: {
+        participantKey,
+        username: displayName,
+        avatarColor,
+        isHost
+      },
+      serverNow: new Date().toISOString()
+    })
+  } catch (error) {
+    console.error('Join room error:', error)
+    res.status(500).json({ success: false, message: 'Lobiye katılınamadı' })
+  }
+})
+
+// Poll real-time room state, active participants, delta messages, and latest polls
+app.get('/api/rooms/:code/state', async (req, res) => {
+  try {
+    const code = normalizeRoomCode(req.params.code)
+    if (!code) {
+      return res.status(400).json({ success: false, message: 'Geçersiz lobi kodu' })
+    }
+
+    const db = await connectDB()
+    if (!db) {
+      return res.status(503).json({ success: false, message: 'Veritabanı bağlantısı kurulamadı' })
+    }
+
+    const roomRes = await db.query('SELECT * FROM watch_rooms WHERE code = $1', [code])
+    if (roomRes.rows.length === 0) {
+      return res.status(404).json({ success: false, message: 'Lobi bulunamadı' })
+    }
+
+    const room = roomRes.rows[0]
+    const roomAuth = readRoomToken(req)
+    const hasValidToken = roomAuth && roomAuth.roomCode === room.code
+
+    if ((room.password_hash || room.is_private) && !hasValidToken) {
+      return res.status(401).json({
+        success: false,
+        passwordRequired: Boolean(room.password_hash),
+        roomName: room.name,
+        message: 'Oda erişim doğrulaması gerekli'
+      })
+    }
+
+    if (hasValidToken) {
+      await db.query(
+        `UPDATE watch_room_participants
+         SET last_seen = NOW()
+         WHERE room_id = $1 AND participant_key = $2`,
+        [room.id, roomAuth.participantKey]
+      )
+    }
+
+    const afterIdRaw = Number.parseInt(String(req.query.afterMessageId ?? '0'), 10)
+    const afterMessageId = Number.isInteger(afterIdRaw) && afterIdRaw > 0 ? afterIdRaw : 0
+
+    const [participantsRes, messagesRes, pollsRes] = await Promise.all([
+      db.query(
+        `SELECT participant_key, username, avatar_color, is_host, joined_at, last_seen
+         FROM watch_room_participants
+         WHERE room_id = $1 AND last_seen >= NOW() - INTERVAL '45 seconds'
+         ORDER BY is_host DESC, joined_at ASC`,
+        [room.id]
+      ),
+      db.query(
+        `SELECT id, sender_key, sender_name, avatar_color, message_type, content, meta_json, created_at
+         FROM watch_room_messages
+         WHERE room_id = $1 AND id > $2
+         ORDER BY id ASC
+         LIMIT 80`,
+        [room.id, afterMessageId]
+      ),
+      db.query(
+        `SELECT id, sender_key, sender_name, avatar_color, message_type, content, meta_json, created_at
+         FROM watch_room_messages
+         WHERE room_id = $1 AND message_type = 'poll'
+         ORDER BY id DESC
+         LIMIT 8`,
+        [room.id]
+      )
+    ])
+
+    res.json({
+      success: true,
+      room: formatPublicRoom(room, participantsRes.rows.length),
+      participants: participantsRes.rows.map((p) => ({
+        participantKey: p.participant_key,
+        username: p.username,
+        avatarColor: p.avatar_color,
+        isHost: Boolean(p.is_host),
+        joinedAt: p.joined_at
+      })),
+      messages: messagesRes.rows.map((m) => ({
+        id: m.id,
+        senderKey: m.sender_key,
+        senderName: m.sender_name,
+        avatarColor: m.avatar_color,
+        type: m.message_type,
+        content: m.content,
+        meta: m.meta_json || {},
+        createdAt: m.created_at
+      })),
+      polls: pollsRes.rows.map((m) => ({
+        id: m.id,
+        senderKey: m.sender_key,
+        senderName: m.sender_name,
+        avatarColor: m.avatar_color,
+        type: m.message_type,
+        content: m.content,
+        meta: m.meta_json || {},
+        createdAt: m.created_at
+      })),
+      serverNow: new Date().toISOString()
+    })
+  } catch (error) {
+    console.error('Get room state error:', error)
+    res.status(500).json({ success: false, message: 'Oda durumu alınamadı' })
+  }
+})
+
+// Host playback, media switch, and queue sync
+app.patch('/api/rooms/:code/playback', async (req, res) => {
+  try {
+    const code = normalizeRoomCode(req.params.code)
+    const roomAuth = readRoomToken(req)
+
+    if (!roomAuth || roomAuth.roomCode !== code || !roomAuth.isHost) {
+      return res.status(403).json({ success: false, message: 'Yalnızca oda sahibi oynatmayı kontrol edebilir' })
+    }
+
+    const db = await connectDB()
+    if (!db) {
+      return res.status(503).json({ success: false, message: 'Veritabanı bağlantısı kurulamadı' })
+    }
+
+    const roomRes = await db.query(
+      'SELECT * FROM watch_rooms WHERE code = $1 AND is_active = TRUE',
+      [code]
+    )
+    if (roomRes.rows.length === 0) {
+      return res.status(404).json({ success: false, message: 'Lobi bulunamadı' })
+    }
+
+    const current = roomRes.rows[0]
+    if (String(current.host_session_id) !== String(roomAuth.participantKey)) {
+      return res.status(403).json({ success: false, message: 'Oda sahibi yetkisi doğrulanamadı' })
+    }
+
+    const {
+      playbackState,
+      playbackTime,
+      tmdbId,
+      mediaType,
+      title,
+      posterPath,
+      backdropPath,
+      originalLanguage,
+      seasonNumber,
+      episodeNumber,
+      queue,
+      announce
+    } = req.body || {}
+
+    const nextState = playbackState === 'playing' || playbackState === 'paused'
+      ? playbackState
+      : current.playback_state
+    const nextTime = playbackTime !== undefined
+      ? Math.max(0, parseFiniteNumber(playbackTime, current.playback_time))
+      : Number(current.playback_time || 0)
+
+    const nextTmdbId = tmdbId !== undefined ? (parsePositiveInt(tmdbId) || current.tmdb_id) : current.tmdb_id
+    const nextMediaType = mediaType !== undefined ? (normalizeMediaType(mediaType) || current.media_type) : current.media_type
+    const nextTitle = typeof title === 'string' && title.trim() ? title.trim().slice(0, 300) : current.title
+    const nextPoster = posterPath !== undefined
+      ? (typeof posterPath === 'string' && posterPath.trim() ? posterPath.trim().slice(0, 300) : null)
+      : current.poster_path
+    const nextBackdrop = backdropPath !== undefined
+      ? (typeof backdropPath === 'string' && backdropPath.trim() ? backdropPath.trim().slice(0, 300) : null)
+      : current.backdrop_path
+    const nextOrigLang = originalLanguage !== undefined
+      ? (typeof originalLanguage === 'string' && originalLanguage.trim() ? originalLanguage.trim().slice(0, 16) : null)
+      : current.original_language
+    const nextSeason = seasonNumber !== undefined
+      ? (parsePositiveInt(seasonNumber) || 1)
+      : current.season_number
+    const nextEpisode = episodeNumber !== undefined
+      ? (parsePositiveInt(episodeNumber) || 1)
+      : current.episode_number
+    const nextQueue = queue !== undefined ? sanitizeQueue(queue) : (Array.isArray(current.queue_json) ? current.queue_json : [])
+
+    const updatedRes = await db.query(
+      `UPDATE watch_rooms
+       SET playback_state = $1,
+           playback_time = $2,
+           playback_updated_at = NOW(),
+           tmdb_id = $3,
+           media_type = $4,
+           title = $5,
+           poster_path = $6,
+           backdrop_path = $7,
+           original_language = $8,
+           season_number = $9,
+           episode_number = $10,
+           queue_json = $11::jsonb,
+           updated_at = NOW()
+       WHERE id = $12
+       RETURNING *`,
+      [
+        nextState,
+        nextTime,
+        nextTmdbId,
+        nextMediaType,
+        nextTitle,
+        nextPoster,
+        nextBackdrop,
+        nextOrigLang,
+        nextSeason,
+        nextEpisode,
+        JSON.stringify(nextQueue),
+        current.id
+      ]
+    )
+
+    if (typeof announce === 'string' && announce.trim()) {
+      await db.query(
+        `INSERT INTO watch_room_messages (room_id, sender_key, sender_name, avatar_color, message_type, content, meta_json)
+         VALUES ($1, $2, $3, $4, 'system', $5, '{}'::jsonb)`,
+        [current.id, roomAuth.participantKey, roomAuth.username, roomAuth.avatarColor || '#e50914', announce.trim().slice(0, 200)]
+      )
+    }
+
+    res.json({
+      success: true,
+      room: formatPublicRoom(updatedRes.rows[0]),
+      serverNow: new Date().toISOString()
+    })
+  } catch (error) {
+    console.error('Update room playback error:', error)
+    res.status(500).json({ success: false, message: 'Oynatma durumu güncellenemedi' })
+  }
+})
+
+// Send live chat message, emoji reaction, poll, or poll vote
+app.post('/api/rooms/:code/messages', async (req, res) => {
+  try {
+    const code = normalizeRoomCode(req.params.code)
+    const roomAuth = readRoomToken(req)
+
+    if (!roomAuth || roomAuth.roomCode !== code) {
+      return res.status(401).json({ success: false, message: 'Mesaj göndermek için odaya katılmalısınız' })
+    }
+
+    const db = await connectDB()
+    if (!db) {
+      return res.status(503).json({ success: false, message: 'Veritabanı bağlantısı kurulamadı' })
+    }
+
+    const roomRes = await db.query('SELECT id FROM watch_rooms WHERE code = $1 AND is_active = TRUE', [code])
+    if (roomRes.rows.length === 0) {
+      return res.status(404).json({ success: false, message: 'Lobi bulunamadı' })
+    }
+    const roomId = roomRes.rows[0].id
+
+    const { type = 'chat', content = '', pollQuestion, pollOptions, pollId, optionIndex } = req.body || {}
+
+    if (type === 'poll_vote') {
+      const targetPollId = parsePositiveInt(pollId)
+      const optIdx = Number.parseInt(String(optionIndex ?? '-1'), 10)
+      if (!targetPollId || !Number.isInteger(optIdx) || optIdx < 0 || optIdx > 3) {
+        return res.status(400).json({ success: false, message: 'Geçersiz oy bilgisi' })
+      }
+
+      const pollRow = await db.query(
+        `SELECT id, meta_json FROM watch_room_messages
+         WHERE id = $1 AND room_id = $2 AND message_type = 'poll'`,
+        [targetPollId, roomId]
+      )
+      if (pollRow.rows.length === 0) {
+        return res.status(404).json({ success: false, message: 'Anket bulunamadı' })
+      }
+
+      const meta = pollRow.rows[0].meta_json || {}
+      const options = Array.isArray(meta.options) ? meta.options : []
+      if (optIdx >= options.length) {
+        return res.status(400).json({ success: false, message: 'Geçersiz anket seçeneği' })
+      }
+
+      const votes = meta.votes && typeof meta.votes === 'object' ? { ...meta.votes } : {}
+      votes[roomAuth.participantKey] = optIdx
+
+      const updatedMeta = { ...meta, votes }
+      const updated = await db.query(
+        `UPDATE watch_room_messages SET meta_json = $1::jsonb WHERE id = $2 RETURNING *`,
+        [JSON.stringify(updatedMeta), targetPollId]
+      )
+
+      const m = updated.rows[0]
+      return res.json({
+        success: true,
+        message: {
+          id: m.id,
+          senderKey: m.sender_key,
+          senderName: m.sender_name,
+          avatarColor: m.avatar_color,
+          type: m.message_type,
+          content: m.content,
+          meta: m.meta_json,
+          createdAt: m.created_at
+        }
+      })
+    }
+
+    if (type === 'poll') {
+      const cleanQuestion = typeof pollQuestion === 'string' ? pollQuestion.trim().slice(0, 160) : ''
+      const cleanOptions = Array.isArray(pollOptions)
+        ? pollOptions
+            .map((opt) => (typeof opt === 'string' ? opt.trim().slice(0, 80) : ''))
+            .filter(Boolean)
+            .slice(0, 4)
+        : []
+
+      if (!cleanQuestion || cleanOptions.length < 2) {
+        return res.status(400).json({ success: false, message: 'Anket sorusu ve en az 2 seçenek gereklidir' })
+      }
+
+      const inserted = await db.query(
+        `INSERT INTO watch_room_messages (room_id, sender_key, sender_name, avatar_color, message_type, content, meta_json)
+         VALUES ($1, $2, $3, $4, 'poll', $5, $6::jsonb)
+         RETURNING *`,
+        [
+          roomId,
+          roomAuth.participantKey,
+          roomAuth.username,
+          roomAuth.avatarColor || '#e50914',
+          cleanQuestion,
+          JSON.stringify({ options: cleanOptions, votes: {} })
+        ]
+      )
+
+      const m = inserted.rows[0]
+      return res.json({
+        success: true,
+        message: {
+          id: m.id,
+          senderKey: m.sender_key,
+          senderName: m.sender_name,
+          avatarColor: m.avatar_color,
+          type: m.message_type,
+          content: m.content,
+          meta: m.meta_json,
+          createdAt: m.created_at
+        }
+      })
+    }
+
+    const normalizedType = type === 'reaction' ? 'reaction' : 'chat'
+    const cleanContent = typeof content === 'string'
+      ? content.trim().slice(0, normalizedType === 'reaction' ? 12 : 500)
+      : ''
+
+    if (!cleanContent) {
+      return res.status(400).json({ success: false, message: 'Boş mesaj gönderilemez' })
+    }
+
+    const inserted = await db.query(
+      `INSERT INTO watch_room_messages (room_id, sender_key, sender_name, avatar_color, message_type, content, meta_json)
+       VALUES ($1, $2, $3, $4, $5, $6, '{}'::jsonb)
+       RETURNING *`,
+      [
+        roomId,
+        roomAuth.participantKey,
+        roomAuth.username,
+        roomAuth.avatarColor || '#e50914',
+        normalizedType,
+        cleanContent
+      ]
+    )
+
+    await db.query('UPDATE watch_rooms SET updated_at = NOW() WHERE id = $1', [roomId])
+
+    const m = inserted.rows[0]
+    res.json({
+      success: true,
+      message: {
+        id: m.id,
+        senderKey: m.sender_key,
+        senderName: m.sender_name,
+        avatarColor: m.avatar_color,
+        type: m.message_type,
+        content: m.content,
+        meta: m.meta_json || {},
+        createdAt: m.created_at
+      }
+    })
+  } catch (error) {
+    console.error('Send room message error:', error)
+    res.status(500).json({ success: false, message: 'Mesaj gönderilemedi' })
+  }
+})
+
+// Leave Watch Together room
+app.post('/api/rooms/:code/leave', async (req, res) => {
+  try {
+    const code = normalizeRoomCode(req.params.code)
+    const roomAuth = readRoomToken(req)
+    if (!roomAuth || roomAuth.roomCode !== code) {
+      return res.json({ success: true })
+    }
+
+    const db = await connectDB()
+    if (!db) return res.json({ success: true })
+
+    const roomRes = await db.query('SELECT id FROM watch_rooms WHERE code = $1', [code])
+    if (roomRes.rows.length > 0) {
+      const roomId = roomRes.rows[0].id
+      await db.query(
+        'DELETE FROM watch_room_participants WHERE room_id = $1 AND participant_key = $2',
+        [roomId, roomAuth.participantKey]
+      )
+      await db.query(
+        `INSERT INTO watch_room_messages (room_id, sender_key, sender_name, avatar_color, message_type, content, meta_json)
+         VALUES ($1, $2, $3, $4, 'system', $5, '{}'::jsonb)`,
+        [roomId, roomAuth.participantKey, roomAuth.username, roomAuth.avatarColor || '#e50914', `${roomAuth.username} -`]
+      )
+    }
+
+    res.json({ success: true })
+  } catch (error) {
+    console.error('Leave room error:', error)
+    res.status(500).json({ success: false, message: 'Odadan çıkılamadı' })
+  }
+})
+
+// Host closes Watch Together room
+app.delete('/api/rooms/:code', async (req, res) => {
+  try {
+    const code = normalizeRoomCode(req.params.code)
+    const roomAuth = readRoomToken(req)
+    if (!roomAuth || roomAuth.roomCode !== code || !roomAuth.isHost) {
+      return res.status(403).json({ success: false, message: 'Yalnızca oda sahibi lobiyi kapatabilir' })
+    }
+
+    const db = await connectDB()
+    if (!db) {
+      return res.status(503).json({ success: false, message: 'Veritabanı bağlantısı kurulamadı' })
+    }
+
+    await db.query(
+      'UPDATE watch_rooms SET is_active = FALSE, updated_at = NOW() WHERE code = $1 AND host_session_id = $2',
+      [code, roomAuth.participantKey]
+    )
+
+    res.json({ success: true, message: 'Lobi kapatıldı' })
+  } catch (error) {
+    console.error('Delete room error:', error)
+    res.status(500).json({ success: false, message: 'Lobi kapatılamadı' })
   }
 })
 

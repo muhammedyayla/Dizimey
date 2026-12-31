@@ -1,17 +1,22 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import './MovieDetail.css'
-import { useParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import { useDispatch, useSelector } from 'react-redux'
+import { MdPlayArrow, MdAdd, MdCheck, MdGroups } from 'react-icons/md'
 import { getMovieById } from '../../redux/slices/movieDetailSlice'
 import { buildTmdbImageUrl, TMDB_IMG_SIZES } from '../../constants/api'
+import { WATCH_TOGETHER } from '../../constants/path'
 import { addToFavorite, removeFromFavorite } from '../../redux/slices/favoritesSlice'
-import { MdPlayArrow, MdAdd, MdCheck } from 'react-icons/md'
-import RecommendCard from '../../components/recommendCard/RecommendCard'
 import { setPlayerConfig } from '../../redux/slices/playerSlice'
+import { pushToast } from '../../redux/slices/uiSlice'
+import RecommendCard from '../../components/recommendCard/RecommendCard'
+import useTranslation from '../../hooks/useTranslation'
 
 const MovieDetail = () => {
   const { id } = useParams()
+  const navigate = useNavigate()
   const dispatch = useDispatch()
+  const { lang, t } = useTranslation()
   const { movieDetail, status: detailStatus, error: detailError } = useSelector((store) => store.movieDetail)
   const { movies } = useSelector((store) => store.favorite)
   const [isFavorite, setIsFavorite] = useState(false)
@@ -21,8 +26,8 @@ const MovieDetail = () => {
   useEffect(() => {
     setTrailerKey(null)
     setLogoPath(null)
-    dispatch(getMovieById(id))
-  }, [dispatch, id])
+    dispatch(getMovieById({ id, lang }))
+  }, [dispatch, id, lang])
 
   useEffect(() => {
     if (String(movieDetail?.id) !== String(id)) {
@@ -56,7 +61,7 @@ const MovieDetail = () => {
       ? new Date(movieDetail.first_air_date).getFullYear()
       : null
   const runtime = movieDetail?.runtime
-    ? `${Math.floor(movieDetail.runtime / 60)} sa ${movieDetail.runtime % 60} dk`
+    ? `${Math.floor(movieDetail.runtime / 60)} ${t('detail.hoursShort')} ${movieDetail.runtime % 60} ${t('detail.minsShort')}`
     : null
 
   const director = movieDetail?.credits?.crew?.find((person) => person.job === 'Director')
@@ -69,13 +74,14 @@ const MovieDetail = () => {
   const displayTitle =
     movieDetail?.title ||
     movieDetail?.original_title ||
-    'Yükleniyor...'
+    t('detail.loading')
 
   const handleFavorite = () => {
     if (!movieDetail?.id) return
 
     if (isFavorite) {
       dispatch(removeFromFavorite({ id: movieDetail.id, media_type: 'movie' }))
+      dispatch(pushToast({ message: t('toast.removedWatchlist', { title: displayTitle }), tone: 'info' }))
     } else {
       dispatch(
         addToFavorite({
@@ -84,9 +90,28 @@ const MovieDetail = () => {
           title: movieDetail.title,
           vote_average: movieDetail.vote_average,
           poster_path: movieDetail.poster_path,
+          original_language: movieDetail.original_language,
         })
       )
+      dispatch(pushToast({ message: t('toast.addedWatchlist', { title: displayTitle }), tone: 'success' }))
     }
+  }
+
+  const handleWatchTogether = () => {
+    if (!movieDetail?.id) return
+    navigate(WATCH_TOGETHER, {
+      state: {
+        presetMedia: {
+          id: movieDetail.id,
+          tmdbId: movieDetail.id,
+          mediaType: 'movie',
+          title: displayTitle,
+          posterPath: movieDetail.poster_path,
+          backdropPath: movieDetail.backdrop_path,
+          originalLanguage: movieDetail.original_language,
+        },
+      },
+    })
   }
 
   const detailMeta = useMemo(() => {
@@ -109,10 +134,10 @@ const MovieDetail = () => {
   if (detailStatus === 'failed' && !movieDetail?.id) {
     return (
       <div className='detail-page' style={{ padding: '140px 24px 80px', textAlign: 'center', color: '#fff' }}>
-        <h2 style={{ marginBottom: '12px' }}>Film bilgileri yüklenemedi</h2>
-        <p style={{ marginBottom: '20px', opacity: 0.8 }}>{detailError || 'Lütfen bağlantınızı kontrol edip tekrar deneyin.'}</p>
-        <button type='button' className='button button--primary' onClick={() => dispatch(getMovieById(id))}>
-          Tekrar Dene
+        <h2 style={{ marginBottom: '12px' }}>{t('detail.movieLoadError')}</h2>
+        <p style={{ marginBottom: '20px', opacity: 0.8 }}>{detailError || t('detail.checkConnection')}</p>
+        <button type='button' className='button button--primary' onClick={() => dispatch(getMovieById({ id, lang }))}>
+          {t('home.retry')}
         </button>
       </div>
     )
@@ -124,6 +149,7 @@ const MovieDetail = () => {
         {trailerKey ? (
           <div className='detail-hero__video'>
             <iframe
+              title={`${displayTitle} trailer`}
               src={`https://www.youtube.com/embed/${trailerKey}?autoplay=1&mute=1&loop=1&playlist=${trailerKey}&controls=0&showinfo=0&rel=0&iv_load_policy=3&modestbranding=1&playsinline=1`}
               frameBorder='0'
               allow='autoplay; encrypted-media'
@@ -139,7 +165,7 @@ const MovieDetail = () => {
         )}
         <div className='detail-hero__overlay' />
         <div className='detail-hero__content'>
-          <p className='eyebrow'>Film Detayı</p>
+          <p className='eyebrow'>{t('detail.movieEyebrow')}</p>
           {heroLogoUrl ? (
             <img src={heroLogoUrl} alt={displayTitle} className='detail-hero__logo' />
           ) : (
@@ -157,22 +183,30 @@ const MovieDetail = () => {
             </div>
           )}
           <div className='detail-hero__actions'>
-            <button 
-              className='button button--primary' 
-              type='button' 
-              onClick={() => dispatch(setPlayerConfig({
-                mediaType: 'movie',
-                tmdbId: movieDetail?.id,
-                title: displayTitle,
-                posterPath: movieDetail?.poster_path
-              }))}
+            <button
+              className='button button--primary'
+              type='button'
+              onClick={() =>
+                dispatch(
+                  setPlayerConfig({
+                    mediaType: 'movie',
+                    tmdbId: movieDetail?.id,
+                    title: displayTitle,
+                    posterPath: movieDetail?.poster_path,
+                  })
+                )
+              }
             >
               <MdPlayArrow aria-hidden='true' />
-              Oynat
+              {t('detail.play')}
             </button>
-            <button className='button button--secondary' onClick={handleFavorite}>
+            <button type='button' className='button button--secondary' onClick={handleFavorite}>
               {isFavorite ? <MdCheck aria-hidden='true' /> : <MdAdd aria-hidden='true' />}
-              {isFavorite ? 'Listemde' : 'Listeme Ekle'}
+              {isFavorite ? t('detail.inMyList') : t('detail.addToList')}
+            </button>
+            <button type='button' className='button button--ghost' onClick={handleWatchTogether}>
+              <MdGroups aria-hidden='true' />
+              {t('detail.watchTogether')}
             </button>
           </div>
         </div>
@@ -181,11 +215,11 @@ const MovieDetail = () => {
       <section className='detail-content'>
         <div className='detail-body'>
           <div className='detail-body__main'>
-            <h3>Konu Özeti</h3>
+            <h3>{t('detail.overview')}</h3>
             <p className='detail-body__text'>{movieDetail?.overview}</p>
 
             <div className='detail-body__section'>
-              <h3>Oyuncu Kadrosu</h3>
+              <h3>{t('detail.cast')}</h3>
               <div className='cast-grid'>
                 {cast.length ? (
                   cast.map((person) => {
@@ -204,7 +238,7 @@ const MovieDetail = () => {
                     )
                   })
                 ) : (
-                  <p className='detail-body__text'>Oyuncu bilgisi bulunamadı.</p>
+                  <p className='detail-body__text'>{t('detail.noCast')}</p>
                 )}
               </div>
             </div>
@@ -212,19 +246,19 @@ const MovieDetail = () => {
 
           <aside className='detail-body__side'>
             <div>
-              <h4>Yönetmen</h4>
-              <p>{director?.name || 'Bilinmiyor'}</p>
+              <h4>{t('detail.director')}</h4>
+              <p>{director?.name || t('detail.unknown')}</p>
             </div>
             <div>
-              <h4>Senarist</h4>
-              <p>{writer?.name || 'Bilinmiyor'}</p>
+              <h4>{t('detail.writer')}</h4>
+              <p>{writer?.name || t('detail.unknown')}</p>
             </div>
             <div>
-              <h4>Diller</h4>
-              <p>{movieDetail?.spoken_languages?.map((lang) => lang.english_name).join(', ') || '—'}</p>
+              <h4>{t('detail.languages')}</h4>
+              <p>{movieDetail?.spoken_languages?.map((l) => l.english_name).join(', ') || '—'}</p>
             </div>
             <div>
-              <h4>Puan</h4>
+              <h4>{t('detail.rating')}</h4>
               <p className='rating-pill'>{rating ? `${rating} / 10` : '—'}</p>
             </div>
           </aside>
@@ -232,14 +266,14 @@ const MovieDetail = () => {
       </section>
 
       <section className='detail-recommendations'>
-        <h3>Benzer İçerikler</h3>
+        <h3>{t('detail.similar')}</h3>
         <div className='recommendations-grid'>
           {similar.length ? (
             similar.map((item) => (
               <RecommendCard key={item.id} item={{ ...item, media_type: item.media_type || 'movie' }} />
             ))
           ) : (
-            <p className='detail-body__text'>Benzer içerik bulunamadı.</p>
+            <p className='detail-body__text'>{t('detail.noSimilar')}</p>
           )}
         </div>
       </section>
@@ -248,4 +282,3 @@ const MovieDetail = () => {
 }
 
 export default MovieDetail
-

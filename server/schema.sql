@@ -61,7 +61,6 @@ WHERE w.user_id IS NULL
   AND w.session_id::text = u.session_id::text;
 
 -- Deduplicate exact (session_id, tmdb_id, media_type) rows if any exist in live data
--- before enforcing the unique index (keeps the most recently added row)
 WITH ranked_watchlist AS (
   SELECT
     ctid,
@@ -117,7 +116,6 @@ ALTER TABLE watch_progress ADD COLUMN IF NOT EXISTS episode_number INTEGER NOT N
 ALTER TABLE watch_progress ADD COLUMN IF NOT EXISTS last_watched TIMESTAMPTZ NOT NULL DEFAULT NOW();
 ALTER TABLE watch_progress ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
 
--- Normalize any legacy NULL season/episode values so ON CONFLICT matches deterministically
 UPDATE watch_progress
 SET season_number = -1
 WHERE season_number IS NULL;
@@ -126,15 +124,12 @@ UPDATE watch_progress
 SET episode_number = -1
 WHERE episode_number IS NULL;
 
--- Backfill user_id from users.session_id where missing
 UPDATE watch_progress wp
 SET user_id = u.id
 FROM users u
 WHERE wp.user_id IS NULL
   AND wp.session_id::text = u.session_id::text;
 
--- Deduplicate exact (session_id, tmdb_id, media_type, season_number, episode_number) rows
--- before enforcing the unique index required by ON CONFLICT
 WITH ranked_progress AS (
   SELECT
     ctid,
@@ -147,7 +142,6 @@ WITH ranked_progress AS (
 DELETE FROM watch_progress
 WHERE ctid IN (SELECT ctid FROM ranked_progress WHERE rn > 1);
 
--- Required by POST /api/watch-progress ON CONFLICT (session_id, tmdb_id, media_type, season_number, episode_number)
 CREATE UNIQUE INDEX IF NOT EXISTS idx_watch_progress_session_item
   ON watch_progress (session_id, tmdb_id, media_type, season_number, episode_number);
 
@@ -156,3 +150,76 @@ CREATE INDEX IF NOT EXISTS idx_watch_progress_session_last_watched
 
 CREATE INDEX IF NOT EXISTS idx_watch_progress_user_id
   ON watch_progress (user_id);
+
+-- ============================================================================
+-- 4. WATCH TOGETHER — ROOMS, PARTICIPANTS & LIVE MESSAGES
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS watch_rooms (
+  id SERIAL PRIMARY KEY,
+  code VARCHAR(16) NOT NULL UNIQUE,
+  name VARCHAR(120) NOT NULL,
+  host_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  host_session_id VARCHAR(128) NOT NULL,
+  host_username VARCHAR(80) NOT NULL,
+  password_hash TEXT,
+  is_private BOOLEAN NOT NULL DEFAULT FALSE,
+  tmdb_id INTEGER NOT NULL,
+  media_type VARCHAR(20) NOT NULL DEFAULT 'movie',
+  title TEXT NOT NULL,
+  poster_path TEXT,
+  backdrop_path TEXT,
+  original_language VARCHAR(16),
+  season_number INTEGER NOT NULL DEFAULT 1,
+  episode_number INTEGER NOT NULL DEFAULT 1,
+  playback_state VARCHAR(20) NOT NULL DEFAULT 'paused',
+  playback_time DOUBLE PRECISION NOT NULL DEFAULT 0,
+  playback_updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  queue_json JSONB NOT NULL DEFAULT '[]'::jsonb,
+  is_active BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+ALTER TABLE watch_rooms ADD COLUMN IF NOT EXISTS original_language VARCHAR(16);
+ALTER TABLE watch_rooms ADD COLUMN IF NOT EXISTS queue_json JSONB NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE watch_rooms ADD COLUMN IF NOT EXISTS is_private BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE watch_rooms ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT TRUE;
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_watch_rooms_code
+  ON watch_rooms (code);
+
+CREATE INDEX IF NOT EXISTS idx_watch_rooms_active_updated
+  ON watch_rooms (is_active, is_private, updated_at DESC);
+
+CREATE TABLE IF NOT EXISTS watch_room_participants (
+  id SERIAL PRIMARY KEY,
+  room_id INTEGER NOT NULL REFERENCES watch_rooms(id) ON DELETE CASCADE,
+  participant_key VARCHAR(128) NOT NULL,
+  username VARCHAR(80) NOT NULL,
+  avatar_color VARCHAR(32) NOT NULL DEFAULT '#e50914',
+  is_host BOOLEAN NOT NULL DEFAULT FALSE,
+  last_seen TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  joined_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT uq_watch_room_participant UNIQUE (room_id, participant_key)
+);
+
+CREATE INDEX IF NOT EXISTS idx_watch_room_participants_room_seen
+  ON watch_room_participants (room_id, last_seen DESC);
+
+CREATE TABLE IF NOT EXISTS watch_room_messages (
+  id SERIAL PRIMARY KEY,
+  room_id INTEGER NOT NULL REFERENCES watch_rooms(id) ON DELETE CASCADE,
+  sender_key VARCHAR(128) NOT NULL,
+  sender_name VARCHAR(80) NOT NULL,
+  avatar_color VARCHAR(32) NOT NULL DEFAULT '#e50914',
+  message_type VARCHAR(20) NOT NULL DEFAULT 'chat',
+  content TEXT NOT NULL,
+  meta_json JSONB NOT NULL DEFAULT '{}'::jsonb,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_watch_room_messages_room_id
+  ON watch_room_messages (room_id, id ASC);
+
+CREATE INDEX IF NOT EXISTS idx_watch_room_messages_room_type
+  ON watch_room_messages (room_id, message_type, id DESC);

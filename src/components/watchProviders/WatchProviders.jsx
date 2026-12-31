@@ -1,16 +1,19 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Swiper, SwiperSlide } from 'swiper/react'
-import { Navigation } from 'swiper/modules'
+import { Navigation, FreeMode } from 'swiper/modules'
 import { MdChevronLeft, MdChevronRight } from 'react-icons/md'
+import axios from 'axios'
 import {
   API_WATCH_PROVIDERS_URL,
   API_DISCOVER_MOVIE_URL,
   API_DISCOVER_TV_URL,
   API_KEY,
 } from '../../constants/api'
-import axios from 'axios'
+import { fetchTmdbListWithOriginalPosters } from '../../services/tmdbService'
+import useTranslation from '../../hooks/useTranslation'
 import 'swiper/css'
 import 'swiper/css/navigation'
+import 'swiper/css/free-mode'
 import './WatchProviders.css'
 import ProviderContentCard from '../providerContentCard/ProviderContentCard'
 
@@ -23,6 +26,7 @@ const ALLOWED_PROVIDERS = [
 ]
 
 const WatchProviders = () => {
+  const { tmdbLang, currentLanguage, t } = useTranslation()
   const [providers, setProviders] = useState([])
   const [selectedProvider, setSelectedProvider] = useState(null)
   const [content, setContent] = useState([])
@@ -32,13 +36,16 @@ const WatchProviders = () => {
   const [prevEl, setPrevEl] = useState(null)
   const [nextEl, setNextEl] = useState(null)
 
-  // Provider listesini çek (TR bölgesi)
+  const watchRegion = currentLanguage.region || 'TR'
+
   useEffect(() => {
+    let cancelled = false
     const fetchProviders = async () => {
       try {
         const res = await axios.get(
-          `${API_WATCH_PROVIDERS_URL}?api_key=${API_KEY}&watch_region=TR&language=tr-TR`
+          `${API_WATCH_PROVIDERS_URL}?api_key=${API_KEY}&watch_region=${watchRegion}&language=${tmdbLang}`
         )
+        if (cancelled) return
         const sorted = (res.data.results || [])
           .filter(
             (p) =>
@@ -51,53 +58,65 @@ const WatchProviders = () => {
           .sort((a, b) => (a.display_priority ?? 999) - (b.display_priority ?? 999))
 
         setProviders(sorted)
-
-        // Netflix'i varsayılan yap; yoksa ilk provider'ı seç
         const netflix = sorted.find((p) => p.provider_name?.toLowerCase() === 'netflix') || sorted[0]
         if (netflix) setSelectedProvider(netflix)
       } catch (error) {
-        console.error('Yayın platformları yüklenirken hata:', error)
+        console.error('Watch providers fetch error:', error)
       } finally {
-        setLoadingProviders(false)
+        if (!cancelled) setLoadingProviders(false)
       }
     }
     fetchProviders()
-  }, [])
-
-  // Seçilen provider'ın film ve dizilerini çek
-  const fetchContent = useCallback(async (providerId) => {
-    if (!providerId) return
-    setLoadingContent(true)
-    try {
-      const [moviesRes, tvRes] = await Promise.all([
-        axios.get(
-          `${API_DISCOVER_MOVIE_URL}?api_key=${API_KEY}&watch_region=TR&with_watch_providers=${providerId}&sort_by=popularity.desc&language=tr-TR&page=1`
-        ),
-        axios.get(
-          `${API_DISCOVER_TV_URL}?api_key=${API_KEY}&watch_region=TR&with_watch_providers=${providerId}&sort_by=popularity.desc&language=tr-TR&page=1`
-        ),
-      ])
-
-      const movies = (moviesRes.data.results || [])
-        .filter((m) => m.poster_path)
-        .map((m) => ({ ...m, media_type: 'movie' }))
-
-      const tv = (tvRes.data.results || [])
-        .filter((t) => t.poster_path)
-        .map((t) => ({ ...t, media_type: 'tv' }))
-
-      const combined = [...movies, ...tv]
-        .sort((a, b) => (b.popularity || 0) - (a.popularity || 0))
-        .slice(0, 20)
-
-      setContent(combined)
-    } catch (error) {
-      console.error('İçerik yüklenirken hata:', error)
-      setContent([])
-    } finally {
-      setLoadingContent(false)
+    return () => {
+      cancelled = true
     }
-  }, [])
+  }, [tmdbLang, watchRegion])
+
+  const fetchContent = useCallback(
+    async (providerId) => {
+      if (!providerId) return
+      setLoadingContent(true)
+      try {
+        const [moviesData, tvData] = await Promise.all([
+          fetchTmdbListWithOriginalPosters(API_DISCOVER_MOVIE_URL, {
+            tmdbLang,
+            defaultMediaType: 'movie',
+            params: {
+              watch_region: watchRegion,
+              with_watch_providers: providerId,
+              sort_by: 'popularity.desc',
+              page: 1,
+            },
+          }),
+          fetchTmdbListWithOriginalPosters(API_DISCOVER_TV_URL, {
+            tmdbLang,
+            defaultMediaType: 'tv',
+            params: {
+              watch_region: watchRegion,
+              with_watch_providers: providerId,
+              sort_by: 'popularity.desc',
+              page: 1,
+            },
+          }),
+        ])
+
+        const movies = (moviesData.results || []).filter((m) => m.poster_path)
+        const tv = (tvData.results || []).filter((item) => item.poster_path)
+
+        const combined = [...movies, ...tv]
+          .sort((a, b) => (b.popularity || 0) - (a.popularity || 0))
+          .slice(0, 20)
+
+        setContent(combined)
+      } catch (error) {
+        console.error('Provider content fetch error:', error)
+        setContent([])
+      } finally {
+        setLoadingContent(false)
+      }
+    },
+    [tmdbLang, watchRegion]
+  )
 
   useEffect(() => {
     if (selectedProvider) {
@@ -105,23 +124,21 @@ const WatchProviders = () => {
     }
   }, [selectedProvider, fetchContent])
 
-  // Provider değişince swiper'ı başa al
   useEffect(() => {
     if (swiper) {
       swiper.slideTo(0)
     }
   }, [content, swiper])
 
-  if (loadingProviders) return null
-  if (providers.length === 0) return null
+  if (loadingProviders || providers.length === 0) return null
 
   return (
-    <section className='swiper-section watch-providers'>
-      {/* Provider Seçim Bar'ı */}
+    <section className='swiper-section watch-providers dzm-reveal'>
       <div className='watch-providers__bar'>
         <div className='watch-providers__pills'>
           {providers.map((provider) => (
             <button
+              type='button'
               key={provider.provider_id}
               className={`watch-providers__pill${selectedProvider?.provider_id === provider.provider_id ? ' is-active' : ''}`}
               onClick={() => setSelectedProvider(provider)}
@@ -132,31 +149,34 @@ const WatchProviders = () => {
         </div>
       </div>
 
-      {/* Başlık */}
       <div className='swiper-section__header watch-providers__header'>
-        <h3>
-          {selectedProvider ? `${selectedProvider.provider_name} — Şu An Trend` : 'Yayın Platformları'}
-        </h3>
+        <h2>
+          {selectedProvider
+            ? t('providers.trendingNow', { name: selectedProvider.provider_name })
+            : t('providers.title')}
+        </h2>
       </div>
 
-      {/* İçerik Swiper */}
       {loadingContent ? (
         <div className='watch-providers__loading'>
-          <span>Yükleniyor...</span>
+          <span>{t('providers.loading')}</span>
         </div>
       ) : (
         <div className='swiper-section__container'>
           <button
+            type='button'
             ref={(node) => setPrevEl(node)}
             className='swiper-section__nav-btn swiper-section__nav-btn--prev'
-            aria-label='Önceki'
+            aria-label={t('hero.prev')}
           >
             <MdChevronLeft />
           </button>
           <Swiper
-            modules={[Navigation]}
+            modules={[Navigation, FreeMode]}
+            freeMode={{ enabled: true, momentumRatio: 0.72, momentumBounce: false }}
+            grabCursor
             navigation={{ prevEl, nextEl }}
-            spaceBetween={14}
+            spaceBetween={18}
             slidesPerView='auto'
             onSwiper={setSwiper}
             className='swiper-section__swiper'
@@ -168,9 +188,10 @@ const WatchProviders = () => {
             ))}
           </Swiper>
           <button
+            type='button'
             ref={(node) => setNextEl(node)}
             className='swiper-section__nav-btn swiper-section__nav-btn--next'
-            aria-label='Sonraki'
+            aria-label={t('hero.next')}
           >
             <MdChevronRight />
           </button>

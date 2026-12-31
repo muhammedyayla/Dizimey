@@ -1,37 +1,46 @@
-import React from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { MdHome, MdSearch, MdMenu } from 'react-icons/md'
+import { MdHome, MdSearch, MdGroups, MdMenu } from 'react-icons/md'
 import { useDispatch } from 'react-redux'
 import { openSearch, openMenu } from '../../redux/slices/uiSlice'
-import { HOME } from '../../constants/path'
+import { HOME, WATCH_TOGETHER } from '../../constants/path'
+import useTranslation from '../../hooks/useTranslation'
 import './MobileFooter.css'
 
 const MobileFooter = () => {
   const location = useLocation()
   const dispatch = useDispatch()
+  const { t } = useTranslation()
   const isHome = location.pathname === HOME
+  const isParty = location.pathname.startsWith(WATCH_TOGETHER)
 
   return (
-    <footer className="mobile-footer">
+    <footer className='mobile-footer'>
       <Link to={HOME} className={`mobile-footer__item ${isHome ? 'is-active' : ''}`}>
         <MdHome />
-        <span>Home</span>
+        <span>{t('nav.home')}</span>
       </Link>
-      
-      <button 
-        className="mobile-footer__item" 
+
+      <button
+        type='button'
+        className='mobile-footer__item'
         onClick={() => dispatch(openSearch())}
       >
         <MdSearch />
-        <span>Search</span>
+        <span>{t('nav.search')}</span>
       </button>
-      
-      <button 
-        className="mobile-footer__item" 
+
+      <Link to={WATCH_TOGETHER} className={`mobile-footer__item ${isParty ? 'is-active' : ''}`}>
+        <MdGroups />
+        <span>{t('nav.watchTogether')}</span>
+      </Link>
+
+      <button
+        type='button'
+        className='mobile-footer__item'
         onClick={() => dispatch(openMenu())}
       >
         <MdMenu />
-        <span>Menu</span>
+        <span>{t('nav.menu')}</span>
       </button>
     </footer>
   )
