@@ -6,11 +6,11 @@
     background-color: rgba(0, 0, 0, 0.75);
     backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
-    z-index: 1000;
+    z-index: 1550;
     display: flex;
     justify-content: center;
     align-items: flex-start;
-    padding-top: 10vh;
+    padding: 10vh 16px 16px;
     animation: fadeIn 0.3s ease-out;
 }
 
@@ -101,15 +101,16 @@
     top: 50%;
     transform: translateY(-50%);
     font-size: 1.3rem;
-    color: rgba(255, 255, 255, 0.2);
+    color: rgba(255, 255, 255, 0.25);
+    pointer-events: none;
 }
 
 .search-modal__search-box input {
     width: 100%;
     padding: 14px 16px 14px 44px;
     border-radius: 12px;
-    border: 1px solid rgba(255, 255, 255, 0.05);
-    background-color: rgba(255, 255, 255, 0.02);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background-color: rgba(255, 255, 255, 0.03);
     color: #fff;
     font-size: 1rem;
     font-family: inherit;
@@ -119,21 +120,21 @@
 .search-modal__search-box input:focus {
     outline: none;
     border-color: rgba(234, 42, 51, 0.5);
-    background-color: rgba(255, 255, 255, 0.04);
+    background-color: rgba(255, 255, 255, 0.05);
 }
 
 .search-modal__results {
     flex: 1;
+    min-height: 100px;
     overflow-y: auto;
     max-height: 420px;
-    min-height: 100px;
 }
 
 .search-modal__state {
-    padding: 40px;
+    padding: 40px 20px;
     display: grid;
     place-items: center;
-    color: rgba(255, 255, 255, 0.3);
+    color: rgba(255, 255, 255, 0.35);
     font-weight: 500;
     text-align: center;
     font-size: 0.95rem;
@@ -212,14 +213,18 @@
 .search-modal__item-meta {
     margin: 0;
     font-size: 0.8rem;
-    color: rgba(255, 255, 255, 0.4);
+    color: rgba(255, 255, 255, 0.45);
     font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .search-modal__item-chevron {
-    color: rgba(255, 255, 255, 0.2);
+    color: rgba(255, 255, 255, 0.25);
     font-size: 1.5rem;
     transition: transform 0.3s ease;
+    flex-shrink: 0;
 }
 
 .search-modal__item.is-expanded .search-modal__item-chevron {
@@ -237,7 +242,7 @@
     margin: 0 0 16px 0;
     font-size: 0.85rem;
     line-height: 1.5;
-    color: rgba(255, 255, 255, 0.6);
+    color: rgba(255, 255, 255, 0.65);
     display: -webkit-box;
     -webkit-line-clamp: 3;
     -webkit-box-orient: vertical;
@@ -246,6 +251,7 @@
 
 .search-modal__item-actions {
     display: flex;
+    flex-wrap: wrap;
     gap: 10px;
 }
 
@@ -300,17 +306,21 @@
 
 @media (max-width: 768px) {
     .search-modal {
-        padding-top: 0;
-        align-items: flex-start;
+        padding: 0;
+        align-items: stretch;
     }
 
     .search-modal__container {
-        width: 100vw;
+        width: 100%;
         height: 100dvh;
-        max-height: none;
+        max-height: 100dvh;
         max-width: none;
         border-radius: 0;
         border: none;
+    }
+
+    .search-modal__header {
+        padding: calc(14px + env(safe-area-inset-top, 0px)) 16px 12px;
     }
 
     .search-modal__tabs {
@@ -318,12 +328,12 @@
         flex-wrap: nowrap;
         overflow-x: auto;
         -webkit-overflow-scrolling: touch;
-        gap: 4px;
+        gap: 6px;
     }
 
     .search-modal__tab {
-        padding: 6px 12px;
-        font-size: 0.75rem;
+        padding: 7px 12px;
+        font-size: 0.78rem;
     }
 
     .search-modal__search-box {
@@ -331,27 +341,28 @@
     }
 
     .search-modal__search-icon {
-        left: 30px;
+        left: 28px;
     }
 
     .search-modal__search-box input {
-        padding: 10px 12px 10px 36px;
-        font-size: 0.9rem;
+        padding: 12px 14px 12px 42px;
+        font-size: 16px;
     }
 
     .search-modal__results {
-        max-height: calc(100dvh - 164px);
+        flex: 1 1 0;
+        min-height: 0;
+        max-height: none;
+        padding-bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+    }
+
+    .search-modal__item-header {
+        padding: 12px 16px;
+        gap: 12px;
     }
 
     .search-modal__item-details {
-        padding-left: 20px;
-        padding-right: 20px;
-    }
-}
-
-@media (max-width: 768px) and (orientation: landscape) {
-    .search-modal__results {
-        max-height: calc(100dvh - 140px);
+        padding: 0 16px 16px;
     }
 }
 

@@ -38,4 +38,4 @@
 - **Top-Fixed Navbar:** Ekranın en üstünde sabit kalır; `Ana Sayfa`, `Listem` (sayı rozetli), `Birlikte İzle` (`CANLI`), **"Ne İzlesem?" Sinema Ruleti**, `Ara (⌘K)`, **7 Dilli Dil Seçici (`TR`, `EN`, `ES`, `FR`, `DE`, `RU`, `AR`)** ve `UserMenu` / `Giriş Yap` içerir.
 - **Küresel Sürükle-Bırak Yüzen Dock (`DragActionDock`):** Herhangi bir film/dizi kartı sürüklenmeye başlandığında ekranın altından açılır; kartı bırakarak anında Watchlist'e ekleyebilir veya o içerikle Watch Together lobisi başlatabilirsiniz.
 - **Bağımsız Oynatıcı (`PlayerModal`):** Film/dizi oynat butonuna basıldığında doğrudan ve engelsiz şekilde VidGold çerçevesinde açılır (önüne hiçbir katman eklenmez).
-- **Mobil Navigasyon:** `MobileFooter` (`Home`, `Search`, `Watch Together`, `Menu`) ve `MobileDrawer` (tüm bağlantılar aktif).
+- **Mobil Navigasyon & Responsive Deneyim (`<= 860px`):** `MobileFooter` (`Home`, `Search`, `Watch Together`, `Menu`) ve `MobileDrawer` (tüm bağlantılar aktif) `860px` kırılımında masaüstü linklerinden kesintisiz devralır; tüm form/arama alanları mobilde `16px` + `maximum-scale=1.0` ile odaklanma yakınlaştırmasını önler ve sayfa boyunca yatay kaydırma kilitlidir.

@@ -64,15 +64,16 @@
 }
 
 .roulette-modal__select {
-    flex: 1;
-    min-width: 190px;
+    flex: 1 1 180px;
+    min-width: 0;
+    width: 100%;
     height: 46px;
     padding: 0 14px;
     border-radius: 12px;
     border: 1px solid var(--color-border-strong);
     background: var(--color-panel);
     color: #fff;
-    font-size: 0.92rem;
+    font-size: 1rem;
     font-weight: 600;
 }
 
@@ -124,6 +125,7 @@
     display: flex;
     flex-direction: column;
     gap: 10px;
+    min-width: 0;
 }
 
 .roulette-modal__meta {
@@ -173,12 +175,46 @@
 }
 
 @media (max-width: 640px) {
+    .roulette-modal {
+        padding: 12px;
+    }
+
+    .roulette-modal__panel {
+        padding: 20px 16px;
+        border-radius: 20px;
+        max-height: 92dvh;
+        gap: 16px;
+    }
+
+    .roulette-modal__header {
+        padding-right: 34px;
+    }
+
+    .roulette-modal__controls {
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    .roulette-modal__controls .button {
+        width: 100%;
+    }
+
     .roulette-modal__result {
         grid-template-columns: 1fr;
+        gap: 16px;
+        padding: 14px;
     }
 
     .roulette-modal__poster {
-        width: 160px;
+        width: 150px;
         margin: 0 auto;
+    }
+
+    .roulette-modal__info h3 {
+        font-size: 1.2rem;
+    }
+
+    .roulette-modal__actions .button {
+        flex: 1 1 auto;
     }
 }

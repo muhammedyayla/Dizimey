@@ -124,12 +124,35 @@
 }
 
 @media (max-width: 768px) {
+    .top-rank-card {
+        padding-left: 8px;
+    }
+
+    .top-rank-card__number {
+        font-size: clamp(3.6rem, 12vw, 5.2rem);
+    }
+
     .top-rank-card__poster-wrapper {
-        width: 148px;
-        margin-left: -26px;
+        width: 140px;
+        margin-left: -20px;
     }
 
     .top-rank-card:hover {
         transform: none;
+    }
+
+    .top-rank-card:hover .top-rank-card__badge {
+        opacity: 1;
+    }
+
+    .top-rank-card__hover {
+        display: none;
+    }
+}
+
+@media (max-width: 380px) {
+    .top-rank-card__poster-wrapper {
+        width: 126px;
+        margin-left: -16px;
     }
 }

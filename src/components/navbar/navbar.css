@@ -335,7 +335,8 @@
 }
 
 @media (max-width: 860px) {
-    .top-nav__links {
+    .top-nav__links,
+    .top-nav__search-btn {
         display: none;
     }
 }
@@ -343,12 +344,9 @@
 @media (max-width: 768px) {
     .top-nav {
         --nav-height: 64px;
-        padding: 0 14px;
+        padding: 0 max(14px, env(safe-area-inset-right, 0px)) 0 max(14px, env(safe-area-inset-left, 0px));
         gap: 10px;
-    }
-
-    .top-nav__search-btn {
-        display: none;
+        max-width: 100%;
     }
 
     .top-nav__logo {
@@ -380,5 +378,45 @@
     .top-nav__icon-btn,
     .top-nav__lang-trigger {
         height: 38px;
+    }
+
+    .top-nav__lang-dropdown {
+        max-width: calc(100vw - 24px);
+    }
+}
+
+@media (max-width: 400px) {
+    .top-nav {
+        padding: 0 max(10px, env(safe-area-inset-right, 0px)) 0 max(10px, env(safe-area-inset-left, 0px));
+        gap: 6px;
+    }
+
+    .top-nav__brand {
+        gap: 7px;
+    }
+
+    .top-nav__logo {
+        width: 30px;
+        height: 30px;
+    }
+
+    .top-nav__title {
+        font-size: 1.02rem;
+    }
+
+    .top-nav__actions {
+        gap: 6px;
+    }
+
+    .top-nav__icon-btn,
+    .top-nav__signin-btn {
+        width: 34px;
+        height: 34px;
+    }
+
+    .top-nav__lang-trigger {
+        height: 34px;
+        padding: 0 8px;
+        gap: 4px;
     }
 }

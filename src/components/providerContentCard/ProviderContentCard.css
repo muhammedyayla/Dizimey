@@ -96,4 +96,14 @@
     .provider-content-card:hover {
         transform: none;
     }
+
+    .provider-content-card:hover .provider-content-card__badge {
+        opacity: 1;
+    }
+}
+
+@media (max-width: 380px) {
+    .provider-content-card {
+        width: 134px;
+    }
 }

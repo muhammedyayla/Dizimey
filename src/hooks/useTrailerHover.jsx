@@ -68,6 +68,14 @@ const useTrailerHover = (id, mediaType = 'movie') => {
   }, [id, mediaType])
 
   const handleMouseEnter = useCallback(() => {
+    if (
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      !window.matchMedia('(hover: hover) and (pointer: fine)').matches
+    ) {
+      return
+    }
+
     isHoveredRef.current = true
     setIsHovered(true)
 

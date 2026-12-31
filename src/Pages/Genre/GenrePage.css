@@ -75,7 +75,8 @@
     align-items: center;
     gap: 8px;
     overflow-x: auto;
-    padding: 10px clamp(16px, 4vw, 56px) 18px;
+    -webkit-overflow-scrolling: touch;
+    padding: 10px clamp(14px, 4vw, 56px) 18px;
     scrollbar-width: none;
 }
 
@@ -111,9 +112,9 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 16px;
+    gap: 14px;
     flex-wrap: wrap;
-    padding: 8px clamp(16px, 4vw, 56px) 24px;
+    padding: 8px clamp(14px, 4vw, 56px) 24px;
 }
 
 .genre-page__filters {
@@ -121,6 +122,7 @@
     align-items: center;
     gap: 10px;
     flex-wrap: wrap;
+    min-width: 0;
 }
 
 .genre-page__filter-icon {
@@ -133,19 +135,22 @@
     place-items: center;
     font-size: 1.2rem;
     color: var(--color-muted);
+    flex-shrink: 0;
 }
 
 .genre-page__select {
-    height: 38px;
+    height: 40px;
     padding: 0 14px;
     border-radius: 10px;
     border: 1px solid var(--color-border-strong);
     background: var(--color-panel);
     color: var(--color-text);
-    font-size: 0.86rem;
+    font-size: 0.9rem;
     font-weight: 600;
     cursor: pointer;
     outline: none;
+    max-width: 100%;
+    min-width: 0;
 }
 
 .genre-page__select:focus {
@@ -159,13 +164,17 @@
 }
 
 .genre-page__body {
-    padding: 0 clamp(16px, 4vw, 56px);
+    padding: 0 clamp(14px, 4vw, 56px);
 }
 
 .genre-page__grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
     gap: 24px 18px;
+}
+
+.genre-page__card-slot {
+    min-width: 0;
 }
 
 .genre-page__card-slot .movie-card {
@@ -240,12 +249,66 @@
 .genre-page__page-numbers {
     display: flex;
     align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
     gap: 6px;
 }
 
+@media (max-width: 768px) {
+    .genre-page {
+        padding-bottom: 64px;
+    }
+
+    .genre-page__hero {
+        min-height: 240px;
+        padding: calc(var(--nav-height) + 22px) 14px 24px;
+    }
+
+    .genre-page__hero-content h1 {
+        font-size: clamp(1.7rem, 7vw, 2.4rem);
+    }
+
+    .genre-page__subtitle {
+        font-size: 0.88rem;
+    }
+
+    .genre-page__select {
+        font-size: 16px;
+        height: 42px;
+    }
+}
+
 @media (max-width: 640px) {
+    .genre-page__filters {
+        width: 100%;
+    }
+
+    .genre-page__filter-icon {
+        display: none;
+    }
+
+    .genre-page__select {
+        flex: 1 1 140px;
+    }
+
     .genre-page__grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 14px 12px;
+    }
+
+    .genre-page__pagination {
+        margin-top: 32px;
+        gap: 8px;
+    }
+
+    .genre-page__page-btn,
+    .genre-page__page-num {
+        height: 36px;
+        padding: 0 10px;
+        font-size: 0.8rem;
+    }
+
+    .genre-page__page-num {
+        min-width: 36px;
     }
 }

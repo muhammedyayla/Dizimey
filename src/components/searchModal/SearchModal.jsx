@@ -102,15 +102,19 @@ const SearchModal = ({ open, onClose }) => {
   const requestSeqRef = useRef(0)
 
   useEffect(() => {
-    if (open && inputRef.current) {
-      inputRef.current.focus()
-      document.body.style.overflow = 'hidden'
-    } else {
-      document.body.style.overflow = 'auto'
+    if (!open) {
       setExpandedKey(null)
+      return undefined
     }
+
+    const prevOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    if (inputRef.current) {
+      inputRef.current.focus({ preventScroll: true })
+    }
+
     return () => {
-      document.body.style.overflow = 'auto'
+      document.body.style.overflow = prevOverflow
     }
   }, [open])
 

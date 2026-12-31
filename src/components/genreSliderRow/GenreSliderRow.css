@@ -112,6 +112,10 @@
         width: 148px;
     }
 
+    .genre-more-card:hover {
+        transform: none;
+    }
+
     .genre-more-card__orb {
         width: 44px;
         height: 44px;
@@ -124,5 +128,12 @@
 
     .genre-more-card__desc {
         display: none;
+    }
+}
+
+@media (max-width: 380px) {
+    .genre-slider-row__skeleton,
+    .genre-more-card {
+        width: 134px;
     }
 }

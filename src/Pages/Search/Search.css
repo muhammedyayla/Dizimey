@@ -2,7 +2,7 @@
     width: 100%;
     max-width: 1200px;
     margin: 0 auto;
-    padding: 120px 24px 80px;
+    padding: calc(var(--nav-height) + 34px) clamp(14px, 4vw, 24px) 80px;
     display: flex;
     flex-direction: column;
     gap: 24px;
@@ -10,7 +10,7 @@
 
 .search-page__header h1 {
     margin: 0 0 8px;
-    font-size: clamp(1.7rem, 4vw, 2.5rem);
+    font-size: clamp(1.65rem, 4vw, 2.5rem);
 }
 
 .search-page__header p {
@@ -38,12 +38,13 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 16px;
+    flex-wrap: wrap;
+    gap: 14px;
     margin-top: 12px;
 }
 
 .search-pagination button {
-    min-width: 120px;
+    min-width: 110px;
     padding: 10px 16px;
     border-radius: 12px;
     border: none;
@@ -60,5 +61,27 @@
 
 .search-pagination span {
     color: var(--color-muted);
+}
+
+@media (max-width: 640px) {
+    .search-page {
+        padding: calc(var(--nav-height) + 20px) 14px 64px;
+        gap: 18px;
+    }
+
+    .search-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px 12px;
+    }
+
+    .search-pagination {
+        gap: 10px;
+    }
+
+    .search-pagination button {
+        min-width: 92px;
+        padding: 9px 12px;
+        font-size: 0.85rem;
+    }
 }
 
