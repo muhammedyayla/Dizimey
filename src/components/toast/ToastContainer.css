@@ -2,11 +2,11 @@
     position: fixed;
     right: 24px;
     bottom: 24px;
-    z-index: 1500;
+    z-index: 1650;
     display: flex;
     flex-direction: column;
     gap: 10px;
-    max-width: min(380px, calc(100vw - 32px));
+    max-width: min(380px, calc(100% - 32px));
     pointer-events: none;
 }
 
@@ -79,11 +79,11 @@
     background: rgba(255, 255, 255, 0.08);
 }
 
-@media (max-width: 768px) {
+@media (max-width: 860px) {
     .dzm-toast-stack {
-        right: 16px;
-        left: 16px;
-        bottom: 80px;
+        right: 14px;
+        left: 14px;
+        bottom: calc(76px + env(safe-area-inset-bottom, 0px));
         max-width: none;
     }
 }

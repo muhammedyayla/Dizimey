@@ -18,9 +18,11 @@
 .mobile-drawer__content {
     position: relative;
     width: 100%;
-    background: #1a1a1a;
+    max-height: 85dvh;
+    overflow-y: auto;
+    background: #1a1a22;
     border-radius: 24px 24px 0 0;
-    padding: 24px 16px 48px;
+    padding: 24px 16px calc(36px + env(safe-area-inset-bottom, 0px));
     z-index: 2;
     box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.5);
     animation: slideUp 0.3s cubic-bezier(0.19, 1, 0.22, 1);
@@ -70,11 +72,13 @@
     border: none;
     text-align: left;
     width: 100%;
+    cursor: pointer;
 }
 
 .mobile-drawer__item svg {
     font-size: 1.4rem;
     color: rgba(255, 255, 255, 0.4);
+    flex-shrink: 0;
 }
 
 .mobile-drawer__item:active {
@@ -97,7 +101,7 @@
     text-transform: uppercase;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 860px) {
     .mobile-drawer {
         display: flex;
     }

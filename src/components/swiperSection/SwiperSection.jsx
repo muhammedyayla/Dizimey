@@ -66,7 +66,14 @@ const SwiperSection = ({
           modules={[Navigation, FreeMode]}
           freeMode={{ enabled: true, momentumRatio: 0.72, momentumBounce: false }}
           grabCursor
-          spaceBetween={spaceBetween}
+          threshold={8}
+          touchAngle={35}
+          spaceBetween={12}
+          breakpoints={{
+            769: {
+              spaceBetween,
+            },
+          }}
           slidesPerView={slidesPerView}
           onSwiper={setSwiper}
           className='swiper-section__swiper'

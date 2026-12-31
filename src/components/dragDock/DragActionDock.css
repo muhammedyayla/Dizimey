@@ -8,7 +8,7 @@
     flex-direction: column;
     align-items: center;
     gap: 10px;
-    width: min(640px, calc(100vw - 32px));
+    width: min(640px, calc(100% - 28px));
     animation: dragDockSlideUp 260ms var(--ease-cinema) both;
 }
 
@@ -117,10 +117,13 @@
     color: var(--color-muted);
 }
 
-@media (max-width: 640px) {
+@media (max-width: 860px) {
     .drag-dock {
-        bottom: 76px;
+        bottom: calc(74px + env(safe-area-inset-bottom, 0px));
     }
+}
+
+@media (max-width: 640px) {
     .drag-dock__zones {
         grid-template-columns: 1fr;
     }

@@ -63,7 +63,6 @@ const MobileDrawer = () => {
             <button
               type='button'
               className='mobile-drawer__item'
-              style={{ border: 'none', background: 'transparent', width: '100%', textAlign: 'left', cursor: 'pointer' }}
               onClick={() => {
                 dispatch(closeMenu())
                 dispatch(openRoulette())

@@ -8,6 +8,7 @@
 - **Sürükle-Bırak Etkileşimleri & Sinema Ruleti:** Küresel `DragActionDock` (Watchlist'e ekle / Watch Together başlat), `MyList` & `Home` Watchlist sıralama, Watch Together kuyruk sıralama ve "Ne İzlesem?" (`RouletteModal`).
 - **Watch Together (Tam Yığın):** Şifreli/açık lobi oluşturma, kodla/listeden katılım, host senkron oynat/duraklat/sar/bölüm değiştirme, sağ panelde canlı sohbet, emoji tepki yağmuru, canlı anket oylaması, sürükle-bırak izleme sırası, Sinema Modu, PostgreSQL şeması + Vercel Serverless REST API + çevrimdışı `BroadcastChannel` fallback.
 - **Bireysel Oynatıcı, Auth & Senkronizasyon:** Engelsiz `PlayerModal` (VidGold + `SET_TIME` + 20 sn throttle), JWT auth + IDOR koruması, çift modlu watchlist/watch-progress (`user_id` + `session_id`), `SearchModal` + `Search` sayfası ve 404 `NotFound` sayfası.
+- **Tam Mobil Responsive & Yatay Kayma / Auto-Zoom Koruması:** Tüm mobil çözünürlükler (`320px`+) ve tablet aralıkları (`<= 860px` navigasyon geçişi) için viewport/16px input anti-zoom kuralı, küresel `overflow-x: clip` + `overscroll-behavior-x: none` kilidi, `SearchModal` `body.style.overflow` sızıntı düzeltmesi, güvenli alan (`safe-area-inset`) desteği, dokunmatik Swiper/hover iyileştirmeleri ve tüm sayfa/modal düzenlemeleri.
 
 ## 2. Son Kilometre Taşları
 - `3e51e95` (P0) — Güvenlik sertleştirme, CORS/origin doğrulama, OAuth temizliği.
@@ -17,13 +18,14 @@
 - `c89908d` — PostgreSQL `"current_time"` tırnaklama & `UUID` hizalama.
 - `bc888a9` — VidGold oynatıcı ve `SET_TIME` geçişi.
 - `4794d8f` — Kapsamlı kod analizi ve `.memory-bank/` + `AGENTS.md` senkronizasyonu.
-- `361eb22` — Modern UI yenilemesi, 7 dil, orijinal afiş motoru, uzun tür-bazlı ana sayfa + `/genre/:genreId`, sürükle-bırak dock/sıralama, Sinema Ruleti ve tam yığın Watch Together (backend + Neon SQL + canlı sohbet/anket/kuyruk) geliştirilip `eslint` (`0` hata/uyarı) + `vite build` ile doğrulandı; GitHub Pages yayını başarılı.
-- `2026-12-31` — `server/schema.sql` canlı Neon `neondb` veritabanına uygulandı ve 9/9 Watch Together API uçtan uca testi canlı DB üzerinde doğrulanıp temizlendi.
+- `361eb22` — Modern UI yenilemesi, 7 dil, orijinal afiş motoru, uzun tür-bazlı ana sayfa + `/genre/:genreId`, sürükle-bırak dock/sıralama, Sinema Ruleti ve tam yığın Watch Together.
+- `75864ef` — `server/schema.sql` canlı Neon `neondb` veritabanına uygulandı ve 9/9 Watch Together API testi doğrulandı.
+- `2026-12-31` — Tam mobil responsive düzeltmeleri, mobil input auto-zoom engelleme ve yatay kayma (`overflow-x`) kilidi tüm sayfa ve modallara uygulandı.
 
 ## 3. Devam Eden / Canlıya Alım Adımları
 - [x] **Neon PostgreSQL Şema Güncellemesi:** `server/schema.sql` canlı `neondb` veritabanında uygulandı (`watch_rooms`, `watch_room_participants`, `watch_room_messages` + tüm indexler doğrulandı).
-- [x] **GitHub Pages Yayını:** `361eb22` için `Deploy to GitHub Pages` iş akışı başarıyla tamamlandı.
-- [ ] **Canlı Doğrulama:** Vercel backend (`DATABASE_URL` -> `/neondb`) + GitHub Pages üzerinden canlı tarayıcı testi (Watch Together şifreli giriş, canlı sohbet, 7 dil ve orijinal afişler) (**Doğrulanmalı**).
+- [x] **Tam Mobil Responsive & Anti-Zoom Düzeltmesi:** Tüm CSS/JSX düzeltmeleri tamamlandı ve GitHub Pages dağıtımı tetikleniyor.
+- [ ] **Canlı Doğrulama:** Gerçek mobil cihazda input odaklanma (zoom olmaması), yatay kayma kilidi ve Watch Together/Vercel bağlantısı (**Doğrulanmalı**).
 
 ## 4. Bir Sonraki Mantıklı Adımlar
 1. **Route Code-Splitting:** `GenrePage`, `WatchTogether`, `MovieDetail`, `SeriesDetail` sayfalarını `React.lazy` + `Suspense` ile bölerek ana JS bundle boyutunu (`580 kB`) düşürmek.

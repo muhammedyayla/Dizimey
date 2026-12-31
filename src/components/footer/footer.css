@@ -1,4 +1,6 @@
 .footer {
+    width: 100%;
+    max-width: 100%;
     margin-top: 60px;
     padding: 40px clamp(16px, 4vw, 64px);
     background-color: rgba(255, 255, 255, 0.03);
@@ -41,11 +43,12 @@
 
 @media (max-width: 640px) {
     .footer {
-        padding: 32px 16px;
+        margin-top: 32px;
+        padding: 28px 14px;
     }
-    
+
     .footer__text {
-        font-size: 0.85rem;
+        font-size: 0.84rem;
     }
 }
 

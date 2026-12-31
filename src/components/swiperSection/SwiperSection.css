@@ -1,6 +1,10 @@
 .swiper-section {
-    padding: 0 clamp(16px, 3.8vw, 56px);
+    padding: 0 clamp(14px, 3.8vw, 56px);
     scroll-margin-top: calc(var(--nav-height) + 20px);
+    width: 100%;
+    max-width: 100%;
+    overflow-x: hidden;
+    overflow-x: clip;
 }
 
 .swiper-section__header {
@@ -11,19 +15,21 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 18px;
+    gap: 14px;
     flex-wrap: wrap;
+    min-width: 0;
 }
 
 .swiper-section__title-wrap {
     display: flex;
     flex-direction: column;
     gap: 3px;
+    min-width: 0;
 }
 
 .swiper-section__header h2 {
     margin: 0;
-    font-size: clamp(1.22rem, 1.9vw, 1.52rem);
+    font-size: clamp(1.18rem, 1.9vw, 1.52rem);
     font-weight: 800;
     display: inline-flex;
     align-items: center;
@@ -54,13 +60,14 @@
 .swiper-section__titles-group {
     display: flex;
     align-items: baseline;
-    gap: 14px;
+    gap: 12px;
     flex-wrap: wrap;
+    min-width: 0;
 }
 
 .swiper-section__title-big {
     font-family: 'Outfit', sans-serif;
-    font-size: clamp(2.6rem, 6vw, 4.4rem);
+    font-size: clamp(2.3rem, 6vw, 4.4rem);
     font-weight: 900;
     color: transparent;
     -webkit-text-stroke: 2.5px var(--color-primary);
@@ -82,6 +89,7 @@
     display: flex;
     align-items: center;
     gap: 12px;
+    flex-shrink: 0;
 }
 
 .swiper-section__see-all {
@@ -95,6 +103,7 @@
     color: var(--color-text-secondary);
     font-size: 0.82rem;
     font-weight: 700;
+    white-space: nowrap;
     transition: background-color 200ms ease, color 200ms ease, border-color 200ms ease, transform 200ms var(--ease-cinema);
 }
 
@@ -110,6 +119,9 @@
     display: flex;
     align-items: center;
     gap: 10px;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
 }
 
 .swiper-section__nav-btn {
@@ -142,7 +154,10 @@
 
 .swiper-section__swiper {
     overflow: hidden;
-    flex: 1;
+    flex: 1 1 0%;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
     /* Vertical breathing room so hovered/elevated cards never clip */
     padding: 12px 4px 18px;
 }
@@ -155,6 +170,29 @@
 @media (max-width: 768px) {
     .swiper-section {
         padding: 0 14px;
+    }
+
+    .swiper-section__header-content {
+        gap: 10px;
+    }
+
+    .swiper-section__subtitle {
+        margin-left: 0;
+        font-size: 0.78rem;
+    }
+
+    .swiper-section__see-all {
+        padding: 6px 11px;
+        font-size: 0.76rem;
+    }
+
+    .swiper-section__title-big {
+        font-size: clamp(2rem, 8vw, 3rem);
+        -webkit-text-stroke: 2px var(--color-primary);
+    }
+
+    .swiper-section__title-small {
+        letter-spacing: 0.14em;
     }
 
     .swiper-section__nav-btn {

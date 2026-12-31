@@ -163,14 +163,26 @@
     background-color: rgba(255, 107, 107, 0.1);
 }
 
-@media (max-width: 640px) {
+@media (max-width: 768px) {
+    .user-menu__trigger {
+        padding: 2px;
+        gap: 6px;
+    }
+
+    .user-menu__avatar,
+    .user-menu__avatar-placeholder {
+        width: 34px;
+        height: 34px;
+    }
+
     .user-menu__username {
         display: none;
     }
 
     .user-menu__dropdown {
-        right: -8px;
-        min-width: 200px;
+        right: 0;
+        min-width: 210px;
+        max-width: calc(100vw - 24px);
     }
 }
 

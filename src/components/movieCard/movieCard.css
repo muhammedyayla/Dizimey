@@ -218,13 +218,25 @@
         transform: none;
     }
 
+    .movie-card:hover .movie-card__badge {
+        opacity: 1;
+        transform: none;
+    }
+
     .movie-card__media img {
         width: 100%;
         height: 100%;
         object-fit: cover;
     }
 
-    .movie-card__hover-bar {
+    .movie-card__hover-bar,
+    .movie-card__scrim {
         display: none;
+    }
+}
+
+@media (max-width: 380px) {
+    .movie-card {
+        width: 134px;
     }
 }

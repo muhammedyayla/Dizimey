@@ -44,3 +44,18 @@
     color: var(--color-muted);
     font-size: 0.92rem;
 }
+
+@media (max-width: 480px) {
+    .not-found {
+        padding: calc(var(--nav-height) + 24px) 14px 48px;
+    }
+
+    .not-found__card {
+        padding: 28px 20px;
+        border-radius: 20px;
+    }
+
+    .not-found__code {
+        font-size: 3.6rem;
+    }
+}

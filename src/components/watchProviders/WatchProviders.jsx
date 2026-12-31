@@ -175,8 +175,15 @@ const WatchProviders = () => {
             modules={[Navigation, FreeMode]}
             freeMode={{ enabled: true, momentumRatio: 0.72, momentumBounce: false }}
             grabCursor
+            threshold={8}
+            touchAngle={35}
             navigation={{ prevEl, nextEl }}
-            spaceBetween={18}
+            spaceBetween={12}
+            breakpoints={{
+              769: {
+                spaceBetween: 18,
+              },
+            }}
             slidesPerView='auto'
             onSwiper={setSwiper}
             className='swiper-section__swiper'

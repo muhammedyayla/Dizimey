@@ -244,20 +244,72 @@
 
 @media (max-width: 768px) {
     .hero-swiper {
-        height: clamp(500px, 72vh, 620px);
+        height: clamp(470px, 72svh, 600px);
     }
 
     .hero-swiper__inner {
-        padding: calc(var(--nav-height) + 16px) 16px 48px;
+        padding: calc(var(--nav-height) + 16px) 16px 46px;
+        gap: 20px;
+    }
+
+    .hero-swiper__logo {
+        max-width: min(280px, 82%);
+        max-height: 76px;
+    }
+
+    .hero-swiper__heading {
+        font-size: clamp(1.65rem, 6.5vw, 2.35rem);
+    }
+
+    .hero-swiper__meta {
+        font-size: 0.84rem;
+        gap: 6px;
+    }
+
+    .hero-swiper__description {
+        font-size: 0.88rem;
     }
 
     .hero-swiper__nav {
         display: none;
     }
 
+    .hero-swiper__actions {
+        gap: 8px;
+    }
+
     .hero-swiper__actions .button {
         min-width: auto;
-        padding: 11px 16px;
-        font-size: 0.84rem;
+        padding: 10px 14px;
+        font-size: 0.82rem;
+    }
+
+    .hero-swiper__dots {
+        bottom: 14px;
+        gap: 5px;
+        max-width: calc(100% - 28px);
+    }
+
+    .hero-swiper__dot {
+        width: 14px;
+    }
+
+    .hero-swiper__dot.is-active {
+        width: 26px;
+    }
+}
+
+@media (max-width: 400px) {
+    .hero-swiper {
+        height: clamp(440px, 70svh, 540px);
+    }
+
+    .hero-swiper__inner {
+        padding: calc(var(--nav-height) + 12px) 12px 40px;
+    }
+
+    .hero-swiper__actions .button {
+        padding: 9px 12px;
+        font-size: 0.78rem;
     }
 }
