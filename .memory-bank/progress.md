@@ -1,46 +1,45 @@
 # Progress — Dizimey
 
-## Çalışan Özellikler
-- **Keşif & Listeleme:** `Home` sayfasında `HeroSwiper`, `TopRankCard` (Top 10), `MovieCard`, `WatchProviders` (TR bölgesi), `Genres` filtreleme, `Tabs` (En yüksek puanlı Film/Dizi).
-- **Arama:** `SearchModal` (debounce, 4 sekme, akordeon oynat/detay) ve `Search` sayfası (sayfalama).
-- **Detay Sayfaları:** `MovieDetail` ve `SeriesDetail` (fragman arka planı, TMDB logo, oyuncu kadrosu, benzer içerikler, sezon/bölüm listesi ve `episode-picker`).
-- **Oynatıcı:** Global `PlayerModal` (VidGold embed, `SET_TIME` ile kaldığı yerden devam, mobil scroll kilidi, tam ekran tetikleme, misafir `localStorage` ve giriş yapmış kullanıcı için 20 sn throttle + `pause`/`ended`/kapanış tabanlı `/api/watch-progress` senkronizasyonu).
-- **Auth & Kullanıcı Verisi Senkronizasyonu:** `authSlice` + `AuthModal` + `Navbar` + `UserMenu` (`POST /api/auth/signup`, `POST /api/auth/login`, `GET /api/auth/me`) + `favoritesSlice` (`/api/watchlist`) + `watchProgressSlice` (`/api/watch-progress`) + `server/schema.sql` (Neon PostgreSQL + JWT).
-- **CI/CD:** GitHub Actions (`.github/workflows/deploy.yml`) ile GitHub Pages dağıtımı ve `vercel.json` + `api/index.js` ile Vercel serverless backend.
+## 1. Tamamlanan Özellikler
+- **Keşif ve Listeleme (`Home`):** `HeroSwiper` (lazy/cache'li TMDB logo çekimi), `TopRankCard` (TOP 10), `MovieCard`, `WatchProviders` (TR bölgesi 5 platform, film+dizi karma), `Genres` filtreleme (ayrı `genreMovieList` ile TOP 10'u bozmadan), `Tabs` (En yüksek puanlı Film/Dizi) ve TMDB hata/tekrar dene fallback'i.
+- **Arama:** `SearchModal` (300 ms debounce, 4 sekme, akordeon oynat/detay) ve `/search` sayfalı arama sayfası.
+- **Detay Sayfaları:** `MovieDetail` (`/movie/:id`) ve `SeriesDetail` (`/tv/:id`) — `append_to_response` optimizasyonu, seçici EN fallback, YouTube arka plan fragmanı, TMDB logo, oyuncu kadrosu, benzer içerikler, sezon/bölüm seçici ve `episode-picker` yan çekmecesi.
+- **Oynatıcı (`PlayerModal`):** VidGold embed entegrasyonu (`https://player.vidgold.net/embed`), Dizimey tema renk parametreleri, origin doğrulamalı `PLAYER_EVENT` dinleyicisi, tek seferlik `SET_TIME` kaldığı yerden devam etme (3 sn grace window), dizilerde global `autoNext` bölüm geçişi, mobil scroll kilidi ve tam ekran tetikleme.
+- **Kimlik Doğrulama ve Kullanıcı Verisi Senkronizasyonu:** `authSlice`, `AuthModal`, `Navbar`, `UserMenu` (`HashRouter` uyumlu çıkış), çift modlu `favoritesSlice` (misafir `localStorage` / girişli `/api/watchlist`, optimistik + rollback) ve çift modlu `watchProgressSlice` (misafir `localStorage` / girişli `/api/watch-progress`, 20 sn throttle + kritik olay anında zorunlu kayıt).
+- **Backend Güvenliği & DB Şeması (`server/index.js`, `server/schema.sql`):** Exact-origin CORS, üretimde zorunlu `JWT_SECRET`, yalnızca `Authorization: Bearer` token doğrulama, `enforceOwnUserScope` IDOR koruması, serverless uyumlu auth rate-limiter, güvenlik başlıkları, global JSON 404/hata yakalayıcı, lazy singleton `pg.Pool` ve idempotent `server/schema.sql` (`"current_time"` tırnaklı sütun + `UUID` `session_id`).
+- **CI/CD & Dağıtım:** `.github/workflows/deploy.yml` (GitHub Pages) ve `vercel.json` + `api/index.js` (Vercel Serverless).
 
-## Kısmen Tamamlanan / Canlıya Alım Öncesi Manuel Adımlar
-- **Neon Şema Uygulaması:** `server/schema.sql` repoya eklendi; canlı Neon veritabanında Neon SQL Editor üzerinden manuel çalıştırılması gerekiyor.
-- **Google OAuth:** `984035a`'da eklenip `e5963c1`'de kaldırıldı; P0 paketiyle `src/Pages/AuthCallback/`, `OAUTH_FIX_GUIDE.md` ve `server/.env.example` kalıntıları temizlendi. Eski OAuth kullanıcıları için `users.display_name/photo` sorgusu ve `login` null-password koruması bırakıldı.
+## 2. Tamamlanan Kilometre Taşları (Git Geçmişi)
+- `49952c8` — Vidcore ikincil oynatıcı kaynağı kaldırıldı.
+- `7377fcd` / `641a4af` / `0603b5f` — Player modal mobil responsive iyileştirmeleri ve üst başlık kaldırma.
+- `3e51e95` (**P0**) — Auth/CORS/player origin sertleştirme, GitHub Pages uyumlu logout yönlendirmesi, OAuth kalıntı temizliği, `AGENTS.md` ve `.memory-bank/` kurulumu.
+- `09ef212` (**P1.1**) — Watchlist eşleşme/hata düzeltmeleri, `genreMovieList` ayrımı, TMDB `append_to_response` + lazy Hero logoları, stale detail state & `useTrailerHover` yarış koruması, global `autoNext`.
+- `7f4e80c` (**P1.2**) — Backend watchlist & watch-progress senkronizasyonu, IDOR koruması, serverless `pg.Pool` optimizasyonu ve `server/schema.sql`.
+- `38a7717` (**P2**) — `buildTmdbImageUrl` görsel optimizasyonu, `CardTrailerOverlay` YouTube origin sınırlaması, ölü UI/rota ve 6 kullanılmayan npm paketinin temizliği, auth rate-limiter, global JSON hata middleware ve Redux error state + UI fallback.
+- `c89908d` — PostgreSQL ayrılmış anahtar kelimesi `"current_time"` tırnaklama ve `session_id` `UUID` şema hizalaması.
+- `bc888a9` — Video oynatıcı altyapısının Vidking'den **VidGold** (`https://player.vidgold.net/embed`) ve `SET_TIME` protokolüne tam geçişi.
+- `2026-12-31` — Tüm kod tabanı, bağımlılıklar ve konfigürasyonlar baştan sona yeniden analiz edilerek `.memory-bank/` belgeleri ve `AGENTS.md` eksiksiz güncellendi.
 
-## Son Git Kilometre Taşları
-- `0603b5f` — Player modal üst başlığı kaldırıldı.
-- `641a4af` / `7377fcd` — Player modal mobil responsive düzenlemeleri (yatay modda bilinen sorun mevcut).
-- `49952c8` — Vidcore ikinci kaynak kaldırıldı (hizmet kapanması nedeniyle).
-- `e5963c1` — Kart hover fragman CSS güncellemesi; Google OAuth kaldırıldı.
-- `2026-12-23` — Tam kod denetimi, `AGENTS.md` ve `.memory-bank/` kurulumu tamamlandı.
-- `2026-12-23` — P0 güvenlik, auth, OAuth kalıntı temizliği, GitHub Pages logout yönlendirmesi ve `PlayerModal` Vidking origin doğrulaması tamamlandı (`3e51e95`).
-- `2026-12-23` — P1.1 frontend bug'ları (watchlist `id`/`media_type`/`try-catch`, `genreMovieList` ayrımı, TMDB `append_to_response` + lazy `HeroSwiper` logoları, stale state & `useTrailerHover` race düzeltmesi, global `autoNext`) tamamlandı.
-- `2026-12-24` — P1.2 backend watchlist & watch-progress senkronizasyonu (`authSlice`, `watchProgressSlice`, çift modlu `favoritesSlice`, 20 sn throttle'lı `PlayerModal`), backend IDOR/input sertleştirmesi, serverless `pg.Pool` optimizasyonu ve `server/schema.sql` idempotent Neon migration tamamlandı (`7f4e80c`).
-- `2026-12-24` — P2 TMDB görsel boyut optimizasyonu ve çift slash temizliği (`buildTmdbImageUrl`), `CardTrailerOverlay` YouTube origin sınırlaması, ölü UI/rota temizliği, kullanılmayan dosya/6 npm paketi temizliği, auth rate-limit/global JSON hata middleware ve Redux error state + UI fallback tamamlandı.
-- `2026-12-24` — Video oynatıcı altyapısı Vidking'den tamamen **VidGold** (`https://player.vidgold.net/embed`) sistemine geçirildi: yeni embed URL/tema parametreleri (`primarycolor`, `secondarycolor`, `iconcolor`, `showNextEpisode`), VidGold origin doğrulaması, tek seferlik `SET_TIME` kaldığı yerden devam mekanizması ve proje geneli Vidking temizliği tamamlandı.
+## 3. Devam Eden / Canlıya Alım Öncesi Doğrulama İşleri
+- [ ] **Neon PostgreSQL şema uygulaması:** `server/schema.sql` dosyasının canlı Neon veritabanında çalıştırıldığının kontrolü (**Doğrulanmalı**).
+- [ ] **Ortam değişkenleri & Secrets kontrolü:** Vercel (`DATABASE_URL`, `JWT_SECRET`, `CORS_ORIGIN`, `FRONTEND_URL`, `NODE_ENV`) ve GitHub Actions (`VITE_API_KEY`, `VITE_API_BASE_URL`) doğrulaması (**Doğrulanmalı**).
+- [ ] **Canlı duman testi:** GitHub Pages + Vercel API üzerinde auth, watchlist, watch-progress ve VidGold oynatma/resume doğrulaması (**Doğrulanmalı**).
 
-## Öncelikli Backlog (Denetim Sonucu)
-- **P0 (Güvenlik & Kırık Akış — Tamamlandı):**
-  - [x] `server/index.js`: CORS exact-origin kontrolü, üretimde zorunlu `JWT_SECRET`, `req.query.token` kaldırılması, `user.password` null koruması, `!process.env.VERCEL` düzeltmesi, CORS error handler.
-  - [x] `PlayerModal.jsx`: `postMessage` için Vidking origin doğrulaması ve `referrerPolicy='strict-origin-when-cross-origin'` (oynatmayı bozmayan ayarlar).
-  - [x] `UserMenu.jsx` / `navbar.jsx`: Logout `window.location.href = '/'` yerine `HashRouter` uyumlu `navigate(HOME, { replace: true })`.
-  - [x] Google OAuth kalıntılarının temizlenmesi (`OAUTH_FIX_GUIDE.md`, `src/Pages/AuthCallback/`, `server/.env.example`).
-- **P1.1 (Frontend Bug'ları & TMDB Optimizasyonu — Tamamlandı):**
-  - [x] `favoritesSlice.jsx` / `MovieDetail.jsx` / `SeriesDetail.jsx`: `String(id)` + `media_type` eşleşmesi, `SeriesDetail` favorisine `media_type: 'tv'` eklenmesi ve `JSON.parse` `try/catch`.
-  - [x] `Home.jsx` / `Genres.jsx` / `movieListSlice.jsx` / `HeroSwiper.jsx`: Ayrı `genreMovieList` alanı (TOP 10'u ezmez), tekil `tr-TR` liste istekleri, lazy/cache'li hero logo çekimi ve `append_to_response=credits,similar,videos,images` (EN fallback korunarak).
-  - [x] `MovieDetail.jsx` / `SeriesDetail.jsx` / `useTrailerHover.jsx`: `:id` değişiminde `trailerKey`/`logoPath` sıfırlanması, unmount timer & yarış durumu koruması.
-  - [x] `playerSlice.jsx` / `App.jsx` / `PlayerModal.jsx` / `SeriesDetail.jsx`: Global `autoNext` bölüm geçişi.
-- **P1.2 (Backend Senkronizasyon & DB — Tamamlandı):**
-  - [x] Neon DB idempotent migration/schema SQL dosyası (`server/schema.sql`: `users`, `watchlist`, `watch_progress`, unique constraint + indexler) ve serverless `pg.Pool` optimizasyonu (`max: 3/5`, `idleTimeoutMillis`, güvenli TLS SSL).
-  - [x] Backend `/api/watchlist` & `/api/watch-progress` IDOR koruması (`enforceOwnUserScope` + JWT-only `sessionId`) ve input doğrulama.
-  - [x] Frontend misafir/girişli çift modlu `authSlice`, `favoritesSlice`, `watchProgressSlice` senkronizasyonu ve `PlayerModal` 20 sn throttle + `pause`/`ended`/kapanış kota koruması.
-- **P2 (Temizlik, Görsel Performans, Ölü Kod & Sunucu Sertleştirme — Tamamlandı):**
-  - [x] Çift slash (`${API_IMG}/${path}`) temizliği ve `buildTmdbImageUrl` ile uygun TMDB görsel boyutları (`w185`/`w342`/`w500`/`w1280`).
-  - [x] `CardTrailerOverlay` `postMessage` hedefinin `'https://www.youtube.com'` ile sınırlandırılması, kırık `/history` rotası ve no-op `UserMenu`/`MovieDetail` öğelerinin temizlenmesi.
-  - [x] Kullanılmayan `src/components/movieList/`, `server/test-connection.js` ve 6 npm paketinin (`@mui/material`, `@emotion/*`, `react-loading`, `mssql`, `ngrok`) kaldırılması.
-  - [x] `server/index.js` serverless uyumlu auth rate-limiter (`/api/auth/login`, `/api/auth/signup`), temel güvenlik başlıkları ve global JSON hata/404 middleware; Redux slice `pending`/`rejected` hata yönetimi ve UI fallback.
+## 4. Bir Sonraki Mantıklı Adımlar (Öncelik Sırasıyla)
+
+### Kısa Vadeli (Hızlı Hata Düzeltmeleri & Veri Bütünlüğü)
+1. **`server/index.js` `user_id` kaydı:** `POST /api/watchlist` ve `POST /api/watch-progress` INSERT sorgularına `req.user.id` ekleyerek `users(id)` foreign key bütünlüğünü canlı kayıtlarda sağlamak.
+2. **`SearchModal.jsx` düzeltmeleri:** `multi` sekmesinde `media_type === 'person'` sonuçlarını filtrelemek, ardışık aramalarda stale yanıt koruması (`AbortController` / istek ID'si) eklemek, kullanılmayan `useDispatch`'i kaldırmak ve `key`'i `${mediaType}-${itemId}` yapmak.
+3. **`MyList.jsx` temizliği:** Satır 13/19/25 `console.log` çıktılarını kaldırmak, boş liste / öğe silme sonrası `itemOffset` sıfırlama ve `NaN` sayfalama korumasını eklemek.
+4. **Favicon düzeltmesi:** `icon.png` dosyasını `public/icon.png` konumuna taşıyıp `index.html` MIME tipini `image/png` yapmak.
+
+### Orta Vadeli (UX & Oynatıcı İyileştirmeleri)
+5. **`PlayerModal` mobil yatay (landscape) düzeni:** `playerModal.css` medya sorgularını modern yatay telefon genişliklerini (`orientation: landscape` + `max-height`) kapsayacak şekilde düzeltmek ve gerçek cihazda doğrulamak.
+6. **`SeriesDetail` oynatma UX'i:** Hero "Oynat" butonunun varsa kullanıcının en son izlediği sezon/bölümden devam etmesini sağlamak; işlevsiz `genre-chip` butonlarını ya kaldırmak ya da filtrelemeye bağlamak.
+7. **Dil birliği & navigasyon:** Arayüzdeki karışık TR/EN başlıkları tek dil standardına çekmek; 404 (`*`) fallback rotası eklemek ve `/search` sayfası ile `SearchModal` ("Tüm sonuçları gör") arasında bağlantı kurmak.
+8. **Misafir -> Üye veri birleştirme:** Giriş/kayıt sonrası varsa yerel `localStorage` watchlist/ilerleme kayıtlarını hesaba aktarma akışı sunmak.
+
+### Uzun Vadeli (Kalite, Temizlik & Test)
+9. **Ölü kod & doküman temizliği:** Kullanılmayan export'ları (`getTvSeasonEpisodes`, `clearContinueEntry`, `resetPlayer`, `toggleMenu`, `API_IMG`, `API_PROVIDER_IMG`) temizlemek, `wsrv.nl` yardımcısını tek modülde toplamak, eski `CLAUDE.md` / `src/component-structure.txt` / `README.md` görsel yollarını senkronize etmek veya arşivlemek.
+10. **Otomatik test & CI lint kapısı:** Backend uçları için Supertest/Vitest ve kritik frontend slice/yardımcıları için birim testleri eklemek; `.github/workflows/deploy.yml` akışına `npm run lint` adımı eklemek.
+11. **Backend sertleştirme:** `POST /api/auth/signup` için e-posta/kullanıcı adı format doğrulaması eklemek, `GET /api/health` hata mesajını ham detay yerine genel mesajla sınırlandırmak ve trafik arttığında dağıtık (Redis/DB tabanlı) rate-limiter değerlendirmek.

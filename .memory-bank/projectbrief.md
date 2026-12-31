@@ -1,25 +1,37 @@
 # Project Brief — Dizimey
 
-## Proje Özeti
-**Dizimey**, TMDB API verileriyle film ve dizi keşfi, detay inceleme, fragman önizleme, izleme listesi (watchlist) ve üçüncü parti **VidGold** embed oynatıcı üzerinden izleme/kaldığı yerden devam etme özellikleri sunan tam yığın (React/Vite + Express/Vercel + Neon PostgreSQL) web uygulamasıdır. Sunucuda hiçbir video dosyası barındırılmaz.
+## 1. Proje Amacı
+**Dizimey**, TMDB API v3 verilerini kullanarak film ve dizi keşfi, içerik detayı inceleme, YouTube fragman önizleme, kişiselleştirilmiş izleme listesi (watchlist) ve üçüncü parti **VidGold** embed oynatıcı üzerinden izleme ile kaldığı yerden devam etme (watch progress) deneyimi sunan tam yığın (React/Vite + Express/Vercel + Neon PostgreSQL) web uygulamasıdır.
 
-## Ana Hedefler
-- **Keşif & Arama:** Trendler, Top 10, en yüksek puanlı film/diziler, TR bölgesi yayın platformları (Netflix, Prime Video, Disney+, Google Play Movies, HBO), tür filtreleme ve anlık çoklu arama (modal + sayfa).
-- **Detay & Medya:** Film (`MovieDetail`) ve dizi (`SeriesDetail`) sayfalarında YouTube arka plan fragmanı, TMDB logo, oyuncu kadrosu, benzer içerikler, sezon/bölüm seçici.
-- **Oynatıcı & İlerleme:** Global `PlayerModal` üzerinden VidGold embed oynatma, mobil tam ekran/scroll kilidi ve `SET_TIME` tabanlı kaldığı yerden devam etme.
-- **Kullanıcı & Kalıcılık:** JWT tabanlı kayıt/giriş (`server/index.js` + Neon PostgreSQL); uzun vadede watchlist ve watch-progress verilerinin kullanıcı hesabıyla senkronize edilmesi.
+Uygulama sunucularında hiçbir film, dizi veya medya dosyası barındırılmaz; yalnızca TMDB üst verileri ve harici embed oynatıcı/fragman bağlantıları kullanılır (`README.md`, `src/components/footer/footer.jsx`).
 
-## Dağıtım Topolojisi
-- **Frontend:** GitHub Pages (`.github/workflows/deploy.yml` -> `vite build` -> `dist/`, `base: '/Dizimey/'`).
-- **Backend API:** Vercel Serverless (`vercel.json` -> `api/index.js` -> `server/index.js`).
-- **Veritabanı:** Neon PostgreSQL (`DATABASE_URL`).
+## 2. Çözdüğü Problem
+- **Tek noktadan keşif:** Trend içerikler, Top 10, en yüksek puanlı film/diziler, Türkiye (`TR`) bölgesi yayın platformları (Netflix, Amazon Prime Video, Disney Plus, Google Play Movies, HBO), tür filtreleme ve anlık/sayfalı aramayı tek arayüzde birleştirir; Türkçe içerik eksiklerini seçici İngilizce fallback ile kapatır.
+- **Kesintisiz izleme takibi:** Üçüncü parti embed oynatıcıda izlenen film ve dizi bölümlerinin konumunu yakalayarak hem giriş yapmamış misafir kullanıcılar için tarayıcıda (`localStorage`) hem de kayıtlı kullanıcılar için hesap bazlı olarak PostgreSQL veritabanında saklar.
+- **Düşük maliyetli statik + serverless dağıtım:** Frontend'i GitHub Pages üzerinde statik SPA olarak, kimlik doğrulama ve kalıcı kullanıcı verisi API'sini ise Vercel Serverless + Neon PostgreSQL üzerinde çalıştırır.
 
-## Ana Giriş Noktaları
-- `index.html` -> `src/main.jsx` -> `src/App.jsx` (Frontend)
-- `api/index.js` -> `server/index.js` (Vercel Serverless API)
-- `server/index.js` (Yerel Express sunucusu, varsayılan port `3001`)
+## 3. Hedef Kitle
+- Kod ve arayüz metinlerinden doğrudan gözlemlenen kullanım profili: Masaüstü ve mobil tarayıcılardan Türkçe ağırlıklı arayüzle film/dizi keşfetmek, izleme listesi tutmak ve üçüncü parti oynatıcı üzerinden izleme ilerlemesini takip etmek isteyen bireysel kullanıcılar.
+- Ticari model, bölgesel genişleme veya özel kullanıcı segmenti hedefleri kodda yer almamaktadır (**Doğrulanmalı**).
 
-## Kapsam Dışı / Mevcut Sınırlar
-- Video barındırma veya DRM akışı yapılmaz (yalnızca embed).
-- Otomatik test (unit/integration/E2E) altyapısı yoktur.
-- Google OAuth aktif kodda yer almamaktadır (`e5963c1` ile kaldırıldı, P0 paketiyle kalan dosya/config artıkları temizlendi).
+## 4. Proje Kapsamı ve Sınırlar
+### Kapsam İçi (Kodda Mevcut)
+- **Keşif & Arama:** `Home` sayfası vitrinleri, `SearchModal` (4 sekmeli anlık arama) ve `/search` sayfalı arama ekranı.
+- **Detay & Medya:** `MovieDetail` (`/movie/:id`) ve `SeriesDetail` (`/tv/:id`) sayfaları; arka plan YouTube fragmanı, TMDB logo, oyuncu kadrosu, benzer içerikler, sezon/bölüm listesi ve `episode-picker` yan çekmecesi.
+- **Oynatıcı & İlerleme:** Global `PlayerModal` (VidGold embed, `SET_TIME` ile kaldığı yerden devam etme, dizilerde `autoNext`, mobil scroll kilidi ve tam ekran tetikleme).
+- **Kullanıcı Hesabı & Senkronizasyon:** JWT + `bcryptjs` tabanlı kayıt/giriş (`POST /api/auth/signup`, `POST /api/auth/login`, `GET /api/auth/me`) ve girişli kullanıcılar için `/api/watchlist` ile `/api/watch-progress` senkronizasyonu.
+- **Veritabanı Şeması & CI/CD:** İdempotent `server/schema.sql` (Neon PostgreSQL), GitHub Actions GitHub Pages dağıtımı (`.github/workflows/deploy.yml`) ve Vercel Serverless backend (`vercel.json` + `api/index.js`).
+
+### Kapsam Dışı / Mevcut Sınırlar
+- Video barındırma, transcoding veya DRM akışı yapılmaz.
+- Otomatik test (unit, integration veya E2E) altyapısı bulunmamaktadır.
+- Google OAuth aktif kodda yer almamaktadır (`e5963c1` commit'inde kaldırılmış, `3e51e95` ile kalıntıları temizlenmiştir; yalnızca eski hesaplar için DB sütunları ve `login` null-password koruması bırakılmıştır).
+- "Watch Party" özelliği yalnızca `MobileDrawer` içinde devre dışı ("Yakında") etiketiyle yer alır.
+- Profil düzenleme, şifre sıfırlama ve sunucu taraflı oturum/token iptali (blacklist) yoktur.
+
+## 5. Dağıtım Topolojisi ve Ana Giriş Noktaları
+- **Frontend (GitHub Pages):** `index.html` -> `src/main.jsx` -> `src/App.jsx` (`vite.config.js` `base: '/Dizimey/'`, `HashRouter`).
+- **Backend (Vercel Serverless):** `vercel.json` -> `api/index.js` -> `server/index.js`.
+- **Yerel Backend:** `server/index.js` (varsayılan port `3001`, `!process.env.VERCEL` koşuluyla dinler).
+- **Veritabanı:** Neon PostgreSQL (`DATABASE_URL`, şema tanımı `server/schema.sql`).
+- Canlı GitHub Pages ve Vercel uç noktalarının aktif erişim/dağıtım durumu koddan görülemez (**Doğrulanmalı**).
