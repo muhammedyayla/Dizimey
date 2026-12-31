@@ -17,11 +17,13 @@
 - `c89908d` — PostgreSQL `"current_time"` tırnaklama & `UUID` hizalama.
 - `bc888a9` — VidGold oynatıcı ve `SET_TIME` geçişi.
 - `4794d8f` — Kapsamlı kod analizi ve `.memory-bank/` + `AGENTS.md` senkronizasyonu.
-- `2026-12-31` — Modern UI yenilemesi, 7 dil, orijinal afiş motoru, uzun tür-bazlı ana sayfa + `/genre/:genreId`, sürükle-bırak dock/sıralama, Sinema Ruleti ve tam yığın Watch Together (backend + Neon SQL + canlı sohbet/anket/kuyruk) geliştirilip `eslint` (`0` hata/uyarı) + `vite build` ile doğrulandı.
+- `361eb22` — Modern UI yenilemesi, 7 dil, orijinal afiş motoru, uzun tür-bazlı ana sayfa + `/genre/:genreId`, sürükle-bırak dock/sıralama, Sinema Ruleti ve tam yığın Watch Together (backend + Neon SQL + canlı sohbet/anket/kuyruk) geliştirilip `eslint` (`0` hata/uyarı) + `vite build` ile doğrulandı; GitHub Pages yayını başarılı.
+- `2026-12-31` — `server/schema.sql` canlı Neon `neondb` veritabanına uygulandı ve 9/9 Watch Together API uçtan uca testi canlı DB üzerinde doğrulanıp temizlendi.
 
 ## 3. Devam Eden / Canlıya Alım Adımları
-- [ ] **Neon PostgreSQL Şema Güncellemesi:** `server/schema.sql` dosyasının Neon SQL Editor'de çalıştırılarak `watch_rooms`, `watch_room_participants` ve `watch_room_messages` tablolarının oluşturulması (**Doğrulanmalı**).
-- [ ] **Canlı Doğrulama:** Vercel backend + GitHub Pages deploy sonrası Watch Together lobi, şifreli giriş, canlı sohbet ve 7 dil + orijinal afiş akışlarının canlı testi (**Doğrulanmalı**).
+- [x] **Neon PostgreSQL Şema Güncellemesi:** `server/schema.sql` canlı `neondb` veritabanında uygulandı (`watch_rooms`, `watch_room_participants`, `watch_room_messages` + tüm indexler doğrulandı).
+- [x] **GitHub Pages Yayını:** `361eb22` için `Deploy to GitHub Pages` iş akışı başarıyla tamamlandı.
+- [ ] **Canlı Doğrulama:** Vercel backend (`DATABASE_URL` -> `/neondb`) + GitHub Pages üzerinden canlı tarayıcı testi (Watch Together şifreli giriş, canlı sohbet, 7 dil ve orijinal afişler) (**Doğrulanmalı**).
 
 ## 4. Bir Sonraki Mantıklı Adımlar
 1. **Route Code-Splitting:** `GenrePage`, `WatchTogether`, `MovieDetail`, `SeriesDetail` sayfalarını `React.lazy` + `Suspense` ile bölerek ana JS bundle boyutunu (`580 kB`) düşürmek.

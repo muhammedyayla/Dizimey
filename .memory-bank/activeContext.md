@@ -13,9 +13,10 @@
 - **Önceki Teknik Borç Düzeltmeleri:** `MyList.jsx` `console.log` ve sayfalama kenar durumu, `SearchModal.jsx` `person` filtresi & yarış durumu & `/search` bağlantısı, `SeriesDetail.jsx` akıllı devam etme + tıklanabilir tür çipleri, `server/index.js` `user_id` yazımı, `public/icon.png` favicon ve `*` 404 sayfası çözüldü.
 - **Bağımsız `PlayerModal` Koruması:** `src/components/player/PlayerModal.jsx` engelsiz ve dokunulmadan bırakıldı.
 
-## 2. Canlı Ortamda Doğrulanması Gerekenler (Doğrulanmalı)
-- **Neon PostgreSQL Şeması:** Güncellenmiş `server/schema.sql` (özellikle yeni `watch_rooms`, `watch_room_participants`, `watch_room_messages` tabloları) canlı Neon veritabanında Neon SQL Editor üzerinden çalıştırılmalıdır (**Doğrulanmalı**).
-- **Canlı Vercel & GitHub Secrets:** `DATABASE_URL`, `JWT_SECRET`, `CORS_ORIGIN`, `FRONTEND_URL`, `VITE_API_KEY`, `VITE_API_BASE_URL` değişkenlerinin güncelliği ve canlı uçtan uca akış (**Doğrulanmalı**).
+## 2. Doğrulanan & Canlıda Kontrol Edilecek Maddeler
+- **Neon PostgreSQL Şeması (`neondb`):** `server/schema.sql` dosyası 2026-12-31 tarihinde canlı `neondb` veritabanına doğrudan uygulandı; 6 tablo (`users`, `watchlist`, `watch_progress`, `watch_rooms`, `watch_room_participants`, `watch_room_messages`) ve tüm index'ler oluşturuldu. Watch Together uçları (oda oluşturma, şifre doğrulama `401`/`200`, misafir yetki engeli `403`, host pause/queue senkronizasyonu, canlı sohbet + anket + oylama + `/state` polling) canlı `neondb` üzerinde 9/9 doğrulandı ve geçici test kaydı temizlendi. *(Not: Aynı Neon kümesindeki `dambul` veritabanına dokunulmamıştır.)*
+- **GitHub Pages Yayını:** Commit `361eb22` için GitHub Actions `Deploy to GitHub Pages` iş akışı `success` ile tamamlandı.
+- **Canlı Vercel Ortam Değişkenleri:** Vercel projesindeki `DATABASE_URL` değerinin `/neondb` veritabanına işaret ettiği ve `JWT_SECRET`, `CORS_ORIGIN`, `FRONTEND_URL` değerlerinin güncel olduğu (**Doğrulanmalı**).
 - **VidGold `PAUSE`/`PLAY` `postMessage` Desteği:** Watch Together misafirlerinde duraklatma senkronizasyonu `PAUSE` mesajına ek olarak garantili duraklatma kapısı ile sağlanır; VidGold'un `PAUSE`/`PLAY` komutlarına verdiği canlı yanıt **Doğrulanmalı**.
 - **Mobil Yatay (`landscape`) `PlayerModal`:** Gerçek mobil cihazda yatay tutuş davranışı **Doğrulanmalı**.
 
